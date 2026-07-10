@@ -5,6 +5,7 @@ import 'core/theme/app_theme.dart';
 import 'features/settings/presentation/controllers/settings_controller.dart';
 import 'features/category/presentation/bindings/category_binding.dart';
 import 'features/expense/presentation/bindings/expense_binding.dart';
+import 'features/budget/presentation/bindings/budget_binding.dart';
 
 void main() async {
   // Ensure Flutter engine is initialized
@@ -44,10 +45,11 @@ class ExpensioApp extends StatelessWidget {
         themeMode: settingsController.isDarkMode.value ? ThemeMode.dark : ThemeMode.light,
         initialRoute: AppRoutes.dashboard,
         getPages: AppRoutes.routes,
-        // Make sure Category & Expense bindings are active globally or on load
+        // Make sure Category, Expense, & Budget bindings are active globally or on load
         initialBinding: BindingsBuilder(() {
           CategoryBinding().dependencies();
           ExpenseBinding().dependencies();
+          BudgetBinding().dependencies();
         }),
       );
     });

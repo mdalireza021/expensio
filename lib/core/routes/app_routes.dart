@@ -9,6 +9,8 @@ import '../../features/statistics/presentation/bindings/statistics_binding.dart'
 import '../../features/statistics/presentation/pages/statistics_page.dart';
 import '../../features/settings/presentation/bindings/settings_binding.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/budget/presentation/bindings/budget_binding.dart';
+import '../../features/budget/presentation/pages/budget_list_page.dart';
 
 class AppRoutes {
   static const String dashboard = '/';
@@ -17,6 +19,7 @@ class AppRoutes {
   static const String categories = '/categories';
   static const String settings = '/settings';
   static const String statistics = '/statistics';
+  static const String budgets = '/budgets';
 
   static final routes = <GetPage>[
     GetPage(
@@ -54,6 +57,11 @@ class AppRoutes {
       name: settings,
       page: () => const SettingsPage(),
       binding: SettingsBinding(),
+    ),
+    GetPage(
+      name: budgets,
+      page: () => const BudgetListPage(),
+      binding: BudgetBinding(),
     ),
   ];
 }

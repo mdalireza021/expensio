@@ -190,6 +190,33 @@ class SettingsPage extends GetView<SettingsController> {
                   ],
                 ),
               ),
+              const SizedBox(height: 24),
+
+              // Budgeting Section
+              Text(
+                'Budgeting Preferences',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                ),
+                child: ListTile(
+                  title: const Text('Manage Monthly Budgets', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    'Set and view limits for specific months',
+                    style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                  onTap: () => Get.toNamed('/budgets'),
+                ),
+              ),
             ],
           ),
         ),

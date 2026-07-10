@@ -21,7 +21,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: _onConfigure,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -75,6 +75,15 @@ class DatabaseHelper {
       )
     ''');
 
+    // 4. Budgets Table
+    await db.execute('''
+      CREATE TABLE budgets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount REAL NOT NULL,
+        month TEXT NOT NULL UNIQUE
+      )
+    ''');
+
     // Create Indexes for performance query optimization
     await db.execute('CREATE INDEX idx_expenses_date ON expenses (expense_date)');
     await db.execute('CREATE INDEX idx_expenses_category ON expenses (category_id)');
@@ -85,7 +94,15 @@ class DatabaseHelper {
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
-    // Migration logic for future upgrades
+    if (oldVersion < 2) {
+      await db.execute('''
+        CREATE TABLE budgets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          amount REAL NOT NULL,
+          month TEXT NOT NULL UNIQUE
+        )
+      ''');
+    }
   }
 
   Future<void> _seedInitialData(Database db) async {

@@ -7,6 +7,8 @@ import '../../../../core/widgets/state_widgets.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../../../expense/domain/entities/expense.dart';
+import '../../../budget/presentation/controllers/budget_controller.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -18,6 +20,8 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   final _expenseController = Get.find<ExpenseController>();
   final _categoryController = Get.find<CategoryController>();
+  final _budgetController = Get.find<BudgetController>();
+  final _settingsController = Get.find<SettingsController>();
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +34,7 @@ class _DashboardPageState extends State<DashboardPage> {
           onRefresh: () async {
             await _expenseController.loadExpenses();
             await _categoryController.loadCategories();
+            await _budgetController.loadBudgets();
           },
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -83,85 +88,115 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Obx(() {
-                    const double monthlyBudget = 5000.0;
+                    final currentMonthStr = DateFormat('yyyy-MM').format(DateTime.now());
+                    final budgetObj = _budgetController.getBudgetForMonth(currentMonthStr);
+                    final monthlyBudget = budgetObj?.amount ?? 5000.0;
                     final totalSpent = _expenseController.monthTotal.value;
                     final remaining = monthlyBudget - totalSpent;
                     final percent = (totalSpent / monthlyBudget).clamp(0.0, 1.0);
+                    final currency = _settingsController.currencySymbol.value;
+                    final hasBudgetSet = budgetObj != null;
 
-                    return Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? [AppColors.surfaceDark, AppColors.borderDark]
-                              : [AppColors.primary, AppColors.primaryDark],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                    return GestureDetector(
+                      onTap: () => Get.toNamed('/budgets'),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isDark
+                                ? [AppColors.surfaceDark, AppColors.borderDark]
+                                : [AppColors.primary, AppColors.primaryDark],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(28),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isDark
+                                  ? Colors.black.withValues(alpha: 0.3)
+                                  : theme.colorScheme.primary.withValues(alpha: 0.2),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
                         ),
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isDark
-                                ? Colors.black.withValues(alpha: 0.3)
-                                : theme.colorScheme.primary.withValues(alpha: 0.2),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Monthly Budget Remaining',
-                            style: TextStyle(
-                              color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '\$${remaining.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Spent: \$${totalSpent.toStringAsFixed(2)}',
-                                style: TextStyle(
-                                  color: isDark ? AppColors.textPrimaryDark : Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  remaining >= 0 ? 'Monthly Budget Remaining' : 'Over Monthly Budget',
+                                  style: TextStyle(
+                                    color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                'Budget: \$${monthlyBudget.toStringAsFixed(0)}',
-                                style: TextStyle(
+                                Icon(
+                                  Icons.edit_rounded,
+                                  size: 16,
                                   color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 12,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: LinearProgressIndicator(
-                              value: percent,
-                              minHeight: 6,
-                              backgroundColor: Colors.white.withValues(alpha: 0.2),
-                              color: isDark ? theme.colorScheme.primary : Colors.white,
+                              ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 6),
+                            Text(
+                              remaining >= 0
+                                  ? '$currency${remaining.toStringAsFixed(2)}'
+                                  : '-$currency${remaining.abs().toStringAsFixed(2)}',
+                              style: TextStyle(
+                                color: remaining >= 0
+                                    ? Colors.white
+                                    : isDark
+                                        ? AppColors.error
+                                        : const Color(0xFFFFB3B3),
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -1,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Spent: $currency${totalSpent.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    color: isDark ? AppColors.textPrimaryDark : Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  hasBudgetSet
+                                      ? 'Budget: $currency${monthlyBudget.toStringAsFixed(0)}'
+                                      : 'Default Budget: $currency${monthlyBudget.toStringAsFixed(0)}',
+                                  style: TextStyle(
+                                    color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
+                                    fontSize: 12,
+                                    fontStyle: hasBudgetSet ? FontStyle.normal : FontStyle.italic,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: LinearProgressIndicator(
+                                value: percent,
+                                minHeight: 6,
+                                backgroundColor: Colors.white.withValues(alpha: 0.2),
+                                color: remaining < 0
+                                    ? AppColors.error
+                                    : isDark
+                                        ? theme.colorScheme.primary
+                                        : Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }),
