@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/custom_app_bar.dart';
+import '../../../category/presentation/controllers/category_controller.dart';
+import '../../../expense/presentation/controllers/expense_controller.dart';
+import '../controllers/settings_controller.dart';
+
+class SettingsPage extends GetView<SettingsController> {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final categoryController = Get.find<CategoryController>();
+    final expenseController = Get.find<ExpenseController>();
+
+    final currencies = [
+      {'symbol': '\$', 'name': 'USD (\$)'},
+      {'symbol': '€', 'name': 'EUR (€)'},
+      {'symbol': '£', 'name': 'GBP (£)'},
+      {'symbol': '¥', 'name': 'JPY (¥)'},
+      {'symbol': 'C\$', 'name': 'CAD (C\$)'},
+      {'symbol': 'A\$', 'name': 'AUD (A\$)'},
+    ];
+
+    final days = ['Monday', 'Sunday'];
+
+    return Scaffold(
+      appBar: const CustomAppBar(title: 'Settings'),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Theme Options
+              Text(
+                'Theme Preferences',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                ),
+                child: Obx(() {
+                  return SwitchListTile(
+                    title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(
+                      controller.isDarkMode.value ? 'Theme set to dark mode' : 'Theme set to light mode',
+                      style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                    ),
+                    value: controller.isDarkMode.value,
+                    activeThumbColor: theme.colorScheme.primary,
+                    onChanged: controller.toggleDarkMode,
+                  );
+                }),
+              ),
+              const SizedBox(height: 24),
+
+              // Regional Settings
+              Text(
+                'Regional Configurations',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                ),
+                child: Column(
+                  children: [
+                    // Currency Dropdown
+                    Obx(() {
+                      return _buildDropdownRow(
+                        theme,
+                        label: 'Currency Symbol',
+                        value: controller.currencySymbol.value,
+                        items: currencies.map((c) {
+                          return DropdownMenuItem<String>(
+                            value: c['symbol'],
+                            child: Text(c['name']!),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) controller.setCurrency(val);
+                        },
+                      );
+                    }),
+                    const Divider(height: 24),
+                    // First Day of Week
+                    Obx(() {
+                      return _buildDropdownRow(
+                        theme,
+                        label: 'First Day of Week',
+                        value: controller.firstDayOfWeek.value,
+                        items: days.map((d) {
+                          return DropdownMenuItem<String>(
+                            value: d,
+                            child: Text(d),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) controller.setFirstDayOfWeek(val);
+                        },
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Default Entry Fallbacks
+              Text(
+                'Default Seeding Templates',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                ),
+                child: Column(
+                  children: [
+                    // Default Category
+                    Obx(() {
+                      final categories = categoryController.categories;
+                      return _buildDropdownRow<int?>(
+                        theme,
+                        label: 'Default Category',
+                        value: controller.defaultCategoryId.value,
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('None (Select manually)'),
+                          ),
+                          ...categories.map((c) {
+                            return DropdownMenuItem<int?>(
+                              value: c.id,
+                              child: Text(c.name),
+                            );
+                          }),
+                        ],
+                        onChanged: controller.setDefaultCategory,
+                      );
+                    }),
+                    const Divider(height: 24),
+                    // Default Payment Method
+                    Obx(() {
+                      final paymentMethods = expenseController.paymentMethods;
+                      return _buildDropdownRow<int?>(
+                        theme,
+                        label: 'Default Payment Method',
+                        value: controller.defaultPaymentMethodId.value,
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('None (Select manually)'),
+                          ),
+                          ...paymentMethods.map((pm) {
+                            return DropdownMenuItem<int?>(
+                              value: pm.id,
+                              child: Text(pm.name),
+                            );
+                          }),
+                        ],
+                        onChanged: controller.setDefaultPaymentMethod,
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDropdownRow<T>(
+    ThemeData theme, {
+    required String label,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        ),
+        DropdownButtonHideUnderline(
+          child: DropdownButton<T>(
+            value: value,
+            items: items,
+            onChanged: onChanged,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

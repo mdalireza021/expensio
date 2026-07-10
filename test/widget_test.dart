@@ -1,30 +1,40 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:expensio/main.dart';
+import 'package:expensio/core/errors/failure.dart';
+import 'package:expensio/core/utils/result.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('Result Pattern Unit Tests', () {
+    test('Success returns the success value and isSuccess is true', () {
+      const result = Success<int, Failure>(42);
+      
+      expect(result.isSuccess, isTrue);
+      expect(result.isFailure, isFalse);
+      expect(result.success, 42);
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('FailureResult returns the failure object and isFailure is true', () {
+      const failure = DatabaseFailure('DB connection failed');
+      const result = FailureResult<int, Failure>(failure);
+      
+      expect(result.isSuccess, isFalse);
+      expect(result.isFailure, isTrue);
+      expect(result.failure.message, 'DB connection failed');
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('fold method executes appropriate callback', () {
+      const successResult = Success<String, Failure>('hello');
+      final val1 = successResult.fold(
+        (success) => success.toUpperCase(),
+        (failure) => 'failed',
+      );
+      expect(val1, 'HELLO');
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      const failureResult = FailureResult<String, Failure>(DatabaseFailure('err'));
+      final val2 = failureResult.fold(
+        (success) => success,
+        (failure) => 'fallback',
+      );
+      expect(val2, 'fallback');
+    });
   });
 }
