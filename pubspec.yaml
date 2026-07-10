@@ -31,6 +31,25 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # State Management, Dependency Injection, and Routing
+  get: ^4.6.6
+
+  # Local SQLite database and helpers
+  sqflite: ^2.3.0
+  path: ^1.9.0
+
+  # Key-value local storage for settings
+  shared_preferences: ^2.2.2
+
+  # Date, time, and currency formatting
+  intl: ^0.19.0
+
+  # Path provider for file-system lookup
+  path_provider: ^2.1.1
+
+  # Premium statistics charts
+  fl_chart: ^0.66.0
+
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
