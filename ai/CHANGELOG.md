@@ -1,0 +1,36 @@
+# Changelog: Expensio
+
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.1.0] — 2026-07-24
+
+### Added
+- **Firebase Authentication**: Integrated email/password sign-in remote data adapters and observer patterns.
+- **Remember Me Logic**: Added preference caching inside `SharedPreferences` to remember user login credentials.
+- **Splash Router**: Added brand animation page that checks active Firebase session details on startup.
+- **AppNotificationService**: Created custom floating banner raw-snackbars with colored indicator bars, icons, and swipe-dismiss actions.
+- **LoadingDialog**: Created BackdropFilter overlay panel with slide-fade status text updates.
+- **JSON Backup Engine**: Created local JSON database compiler and export pages.
+- **Directory Picker**: Integrated `file_picker` fallback selection when OS storage directories are restricted.
+
+### Changed
+- **Database Schema (Version 4)**: Upgraded profile table to utilize text-based primary key mapping to Firebase UIDs.
+- **Profile Page**: Locked email entry to read-only state.
+- **Dashboard Header**: Connected header text to read user profile name dynamically.
+
+### Fixed
+- **Android Gradle Builds**: Configured `settings.gradle.kts` and `app/build.gradle.kts` to correctly read `google-services.json` credentials.
+- **GetX Lifecycles**: Resolved runtime controller exceptions by configuring `fenix: true` on Profile and Budget controllers.
+
+---
+
+## [1.0.0] — 2026-07-20
+
+### Added
+- **Core Framework**: Setup GetX state management, light/dark Material 3 themes, and central routing directories.
+- **Sqflite Database**: Created SQLite database helper, seeded default payment methods, seeded default categories, and added performance indexes.
+- **Expense CRUD**: Implemented ledger transaction list additions, update modifications, deletions, search filters, and detail screens.
+- **Monthly Budgets**: Added limits controls and spending calculations.
+- **Settings Screen**: Created preferences controllers (currencies, first-day-of-week, system theme toggles).
