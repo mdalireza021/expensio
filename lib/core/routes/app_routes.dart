@@ -39,6 +39,8 @@ class AppRoutes {
       bindings: [
         ExpenseBinding(),
         CategoryBinding(),
+        ProfileBinding(),
+        BudgetBinding(),
       ],
     ),
     GetPage(

@@ -56,6 +56,7 @@ class ProfileBinding extends Bindings {
         updateAvatarUseCase: Get.find(),
         removeAvatarUseCase: Get.find(),
       ),
+      fenix: true,
     );
   }
 }

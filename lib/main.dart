@@ -8,6 +8,7 @@ import 'features/category/presentation/bindings/category_binding.dart';
 import 'features/expense/presentation/bindings/expense_binding.dart';
 import 'features/budget/presentation/bindings/budget_binding.dart';
 import 'features/auth/presentation/bindings/auth_binding.dart';
+import 'features/settings/presentation/bindings/profile_binding.dart';
 
 void main() async {
   // Ensure Flutter engine is initialized
@@ -57,6 +58,7 @@ class ExpensioApp extends StatelessWidget {
         // Make sure Auth, Category, Expense, & Budget bindings are active globally
         initialBinding: BindingsBuilder(() {
           AuthBinding().dependencies();
+          ProfileBinding().dependencies();
           CategoryBinding().dependencies();
           ExpenseBinding().dependencies();
           BudgetBinding().dependencies();
