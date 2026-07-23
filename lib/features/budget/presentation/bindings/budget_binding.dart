@@ -38,6 +38,7 @@ class BudgetBinding extends Bindings {
         deleteBudgetUseCase: Get.find(),
         getExpensesUseCase: Get.find(),
       ),
+      fenix: true,
     );
   }
 }
