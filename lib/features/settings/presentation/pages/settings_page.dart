@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -5,6 +6,7 @@ import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../controllers/settings_controller.dart';
+import '../controllers/profile_controller.dart';
 
 class SettingsPage extends GetView<SettingsController> {
   const SettingsPage({super.key});
@@ -16,8 +18,10 @@ class SettingsPage extends GetView<SettingsController> {
 
     final categoryController = Get.find<CategoryController>();
     final expenseController = Get.find<ExpenseController>();
+    final profileController = Get.find<ProfileController>();
 
     final currencies = [
+      {'symbol': '৳', 'name': 'Bangladeshi Taka (৳)'},
       {'symbol': '\$', 'name': 'USD (\$)'},
       {'symbol': '€', 'name': 'EUR (€)'},
       {'symbol': '£', 'name': 'GBP (£)'},
@@ -36,6 +40,115 @@ class SettingsPage extends GetView<SettingsController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // User Profile Section
+              Obx(() {
+                final profile = profileController.profile.value;
+                final fullName = profile?.fullName ?? 'Set up Profile';
+                final email = profile?.email ?? 'Tap to manage personal details';
+                final avatarPath = profile?.avatarPath;
+                final occupation = profile?.occupation;
+
+                final imageFile = avatarPath != null ? File(avatarPath) : null;
+                final fileExists = imageFile != null && imageFile.existsSync();
+
+                return GestureDetector(
+                  onTap: () => Get.toNamed('/profile'),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 24),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                              width: 2,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: fileExists
+                                ? Image.file(
+                                    imageFile,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        _buildAvatarPlaceholder(fullName, theme),
+                                  )
+                                : _buildAvatarPlaceholder(fullName, theme),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                fullName,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                email,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? AppColors.textSecondaryDark
+                                      : AppColors.textSecondaryLight,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (occupation != null && occupation.trim().isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    occupation,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.primary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 16,
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondaryLight,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+
               // Theme Options
               Text(
                 'Theme Preferences',
@@ -96,9 +209,7 @@ class SettingsPage extends GetView<SettingsController> {
                             child: Text(c['name']!),
                           );
                         }).toList(),
-                        onChanged: (val) {
-                          if (val != null) controller.setCurrency(val);
-                        },
+                        onChanged: null,
                       );
                     }),
                     const Divider(height: 24),
@@ -229,7 +340,7 @@ class SettingsPage extends GetView<SettingsController> {
     required String label,
     required T value,
     required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
+    required ValueChanged<T?>? onChanged,
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -250,6 +361,31 @@ class SettingsPage extends GetView<SettingsController> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildAvatarPlaceholder(String name, ThemeData theme) {
+    final initials = name.trim().isEmpty || name == 'Set up Profile'
+        ? 'EX'
+        : name
+            .trim()
+            .split(' ')
+            .take(2)
+            .map((word) => word[0].toUpperCase())
+            .join('');
+
+    return Container(
+      color: theme.colorScheme.primary.withValues(alpha: 0.1),
+      child: Center(
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: theme.colorScheme.primary,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -9,7 +9,7 @@ class SettingsController extends GetxController {
 
   // Saved Settings States
   final isDarkMode = false.obs;
-  final currencySymbol = '\$'.obs;
+  final currencySymbol = '৳'.obs;
   final firstDayOfWeek = 'Monday'.obs;
   final defaultPaymentMethodId = RxnInt();
   final defaultCategoryId = RxnInt();
@@ -25,7 +25,7 @@ class SettingsController extends GetxController {
 
     // Load values or set defaults
     isDarkMode.value = _prefs.getBool('is_dark_mode') ?? false;
-    currencySymbol.value = _prefs.getString('currency') ?? '\$';
+    currencySymbol.value = _prefs.getString('currency') ?? '৳';
     firstDayOfWeek.value = _prefs.getString('first_day_of_week') ?? 'Monday';
     
     final savedPmId = _prefs.getInt('default_payment_method_id');

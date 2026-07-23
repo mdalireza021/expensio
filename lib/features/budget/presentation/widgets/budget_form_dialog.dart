@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../settings/presentation/controllers/settings_controller.dart';
 import '../../domain/entities/budget.dart';
 import '../controllers/budget_controller.dart';
 
@@ -20,7 +20,6 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _controller = Get.find<BudgetController>();
-  final _settingsController = Get.find<SettingsController>();
 
   late String _selectedMonth;
   late List<Map<String, String>> _monthOptions;
@@ -78,7 +77,6 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final currency = _settingsController.currencySymbol.value;
 
     return Dialog(
       backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
@@ -167,7 +165,7 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
                 controller: _amountController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  prefixText: '$currency ',
+                  prefixText: '${CurrencyFormatter.defaultCurrency.symbol} ',
                   hintText: '0.00',
                   filled: true,
                   fillColor: isDark ? AppColors.borderDark.withValues(alpha: 0.3) : AppColors.borderLight.withValues(alpha: 0.3),

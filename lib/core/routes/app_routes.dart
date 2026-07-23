@@ -9,6 +9,8 @@ import '../../features/statistics/presentation/bindings/statistics_binding.dart'
 import '../../features/statistics/presentation/pages/statistics_page.dart';
 import '../../features/settings/presentation/bindings/settings_binding.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/settings/presentation/bindings/profile_binding.dart';
+import '../../features/settings/presentation/pages/profile_page.dart';
 import '../../features/budget/presentation/bindings/budget_binding.dart';
 import '../../features/budget/presentation/pages/budget_list_page.dart';
 
@@ -20,6 +22,7 @@ class AppRoutes {
   static const String settings = '/settings';
   static const String statistics = '/statistics';
   static const String budgets = '/budgets';
+  static const String profile = '/profile';
 
   static final routes = <GetPage>[
     GetPage(
@@ -62,6 +65,11 @@ class AppRoutes {
       name: budgets,
       page: () => const BudgetListPage(),
       binding: BudgetBinding(),
+    ),
+    GetPage(
+      name: profile,
+      page: () => const ProfilePage(),
+      binding: ProfileBinding(),
     ),
   ];
 }

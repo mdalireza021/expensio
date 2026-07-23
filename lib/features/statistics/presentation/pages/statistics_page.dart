@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/state_widgets.dart';
 import '../controllers/statistics_controller.dart';
@@ -81,7 +82,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '\$${controller.totalSpent.value.toStringAsFixed(2)}',
+                  CurrencyFormatter.format(controller.totalSpent.value),
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 22),
                 ),
               ],
@@ -109,7 +110,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '\$${controller.averageDaily.value.toStringAsFixed(2)}',
+                  CurrencyFormatter.format(controller.averageDaily.value),
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 22),
                 ),
               ],
@@ -196,7 +197,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                     tooltipBgColor: isDark ? AppColors.borderDark : AppColors.surfaceLight,
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       return BarTooltipItem(
-                        '\$${rod.toY.toStringAsFixed(1)}',
+                        CurrencyFormatter.format(rod.toY),
                         TextStyle(
                           color: isDark ? Colors.white : Colors.black,
                           fontWeight: FontWeight.bold,
@@ -357,7 +358,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                         ],
                       ),
                       Text(
-                        '\$${amount.toStringAsFixed(2)} (${(percent * 100).toStringAsFixed(0)}%)',
+                        '${CurrencyFormatter.format(amount)} (${(percent * 100).toStringAsFixed(0)}%)',
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ],

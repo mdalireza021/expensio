@@ -6,7 +6,6 @@ import '../../domain/repositories/budget_repository.dart';
 import '../../domain/usecases/get_budgets_usecase.dart';
 import '../../domain/usecases/set_budget_usecase.dart';
 import '../../domain/usecases/delete_budget_usecase.dart';
-import '../../../expense/domain/usecases/get_expenses_usecase.dart';
 import '../controllers/budget_controller.dart';
 
 class BudgetBinding extends Bindings {

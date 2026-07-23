@@ -21,7 +21,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: _onConfigure,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -84,6 +84,33 @@ class DatabaseHelper {
       )
     ''');
 
+    // 5. Profile Table
+    await db.execute('''
+      CREATE TABLE profile (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        avatar_path TEXT,
+        full_name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        phone_number TEXT,
+        date_of_birth TEXT,
+        age INTEGER,
+        gender TEXT,
+        occupation TEXT,
+        company TEXT,
+        home_address TEXT,
+        city TEXT,
+        state TEXT,
+        country TEXT,
+        postal_code TEXT,
+        currency TEXT,
+        language TEXT,
+        timezone TEXT,
+        bio TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
     // Create Indexes for performance query optimization
     await db.execute('CREATE INDEX idx_expenses_date ON expenses (expense_date)');
     await db.execute('CREATE INDEX idx_expenses_category ON expenses (category_id)');
@@ -100,6 +127,33 @@ class DatabaseHelper {
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           amount REAL NOT NULL,
           month TEXT NOT NULL UNIQUE
+        )
+      ''');
+    }
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE profile (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          avatar_path TEXT,
+          full_name TEXT NOT NULL,
+          email TEXT NOT NULL,
+          phone_number TEXT,
+          date_of_birth TEXT,
+          age INTEGER,
+          gender TEXT,
+          occupation TEXT,
+          company TEXT,
+          home_address TEXT,
+          city TEXT,
+          state TEXT,
+          country TEXT,
+          postal_code TEXT,
+          currency TEXT,
+          language TEXT,
+          timezone TEXT,
+          bio TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
         )
       ''');
     }

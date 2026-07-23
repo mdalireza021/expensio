@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../domain/entities/expense.dart';
 import '../controllers/expense_controller.dart';
@@ -83,7 +84,7 @@ class ExpenseDetailPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '\$${expense.amount.toStringAsFixed(2)}',
+                    CurrencyFormatter.format(expense.amount),
                     style: const TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w900,

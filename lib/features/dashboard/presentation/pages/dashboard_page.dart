@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/search_field.dart';
 import '../../../../core/widgets/state_widgets.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../../../expense/domain/entities/expense.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
-import '../../../settings/presentation/controllers/settings_controller.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -21,7 +21,6 @@ class _DashboardPageState extends State<DashboardPage> {
   final _expenseController = Get.find<ExpenseController>();
   final _categoryController = Get.find<CategoryController>();
   final _budgetController = Get.find<BudgetController>();
-  final _settingsController = Get.find<SettingsController>();
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +93,6 @@ class _DashboardPageState extends State<DashboardPage> {
                     final totalSpent = _expenseController.monthTotal.value;
                     final remaining = monthlyBudget - totalSpent;
                     final percent = (totalSpent / monthlyBudget).clamp(0.0, 1.0);
-                    final currency = _settingsController.currencySymbol.value;
                     final hasBudgetSet = budgetObj != null;
 
                     return GestureDetector(
@@ -143,9 +141,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              remaining >= 0
-                                  ? '$currency${remaining.toStringAsFixed(2)}'
-                                  : '-$currency${remaining.abs().toStringAsFixed(2)}',
+                              CurrencyFormatter.format(remaining),
                               style: TextStyle(
                                 color: remaining >= 0
                                     ? Colors.white
@@ -162,7 +158,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Spent: $currency${totalSpent.toStringAsFixed(2)}',
+                                  'Spent: ${CurrencyFormatter.format(totalSpent)}',
                                   style: TextStyle(
                                     color: isDark ? AppColors.textPrimaryDark : Colors.white,
                                     fontSize: 12,
@@ -171,8 +167,8 @@ class _DashboardPageState extends State<DashboardPage> {
                                 ),
                                 Text(
                                   hasBudgetSet
-                                      ? 'Budget: $currency${monthlyBudget.toStringAsFixed(0)}'
-                                      : 'Default Budget: $currency${monthlyBudget.toStringAsFixed(0)}',
+                                      ? 'Budget: ${CurrencyFormatter.format(monthlyBudget)}'
+                                      : 'Default Budget: ${CurrencyFormatter.format(monthlyBudget)}',
                                   style: TextStyle(
                                     color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
                                     fontSize: 12,
@@ -208,39 +204,57 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Obx(() {
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: _buildSmallStatsCard(
-                            theme,
-                            isDark,
-                            title: 'Today',
-                            amount: _expenseController.todayTotal.value,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildSmallStatsCard(
-                            theme,
-                            isDark,
-                            title: 'This Week',
-                            amount: _expenseController.weekTotal.value,
-                            color: AppColors.secondary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildSmallStatsCard(
-                            theme,
-                            isDark,
-                            title: 'This Month',
-                            amount: _expenseController.monthTotal.value,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                      ],
+                    final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+
+                    final todayCard = _buildSmallStatsCard(
+                      theme,
+                      isDark,
+                      title: 'Today',
+                      amount: _expenseController.todayTotal.value,
+                      color: AppColors.primary,
                     );
+
+                    final weekCard = _buildSmallStatsCard(
+                      theme,
+                      isDark,
+                      title: 'This Week',
+                      amount: _expenseController.weekTotal.value,
+                      color: AppColors.secondary,
+                    );
+
+                    final monthCard = _buildSmallStatsCard(
+                      theme,
+                      isDark,
+                      title: 'This Month',
+                      amount: _expenseController.monthTotal.value,
+                      color: AppColors.accent,
+                    );
+
+                    if (isPortrait) {
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: todayCard),
+                              const SizedBox(width: 12),
+                              Expanded(child: weekCard),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          monthCard, // Spans full width
+                        ],
+                      );
+                    } else {
+                      return Row(
+                        children: [
+                          Expanded(child: todayCard),
+                          const SizedBox(width: 12),
+                          Expanded(child: weekCard),
+                          const SizedBox(width: 12),
+                          Expanded(child: monthCard),
+                        ],
+                      );
+                    }
                   }),
                 ),
               ),
@@ -452,11 +466,15 @@ class _DashboardPageState extends State<DashboardPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            '\$${amount.toStringAsFixed(0)}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              CurrencyFormatter.format(amount),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+              ),
             ),
           ),
         ],
@@ -815,7 +833,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ],
         ),
         trailing: Text(
-          '-\$${expense.amount.toStringAsFixed(2)}',
+          '-${CurrencyFormatter.format(expense.amount)}',
           style: theme.textTheme.bodyLarge?.copyWith(
             fontWeight: FontWeight.w900,
             fontSize: 15,

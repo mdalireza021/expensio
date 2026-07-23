@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/state_widgets.dart';
-import '../../../settings/presentation/controllers/settings_controller.dart';
 import '../../domain/entities/budget.dart';
 import '../controllers/budget_controller.dart';
 import '../widgets/budget_form_dialog.dart';
@@ -53,7 +53,6 @@ class BudgetListPage extends GetView<BudgetController> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final settingsController = Get.find<SettingsController>();
 
     return Scaffold(
       appBar: const CustomAppBar(title: 'Monthly Budgets'),
@@ -67,12 +66,12 @@ class BudgetListPage extends GetView<BudgetController> {
             return EmptyWidget(
               title: 'No Budgets Set',
               description: 'Track your spending limit per month by adding a monthly budget.',
-              actionLabel: 'Set Budget',
-              onActionPressed: () => _showBudgetDialog(context),
+              action: ElevatedButton(
+                onPressed: () => _showBudgetDialog(context),
+                child: const Text('Set Budget'),
+              ),
             );
           }
-
-          final currency = settingsController.currencySymbol.value;
 
           return RefreshIndicator(
             onRefresh: controller.loadBudgets,
@@ -155,7 +154,7 @@ class BudgetListPage extends GetView<BudgetController> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'Spent: $currency${spent.toStringAsFixed(2)}',
+                                'Spent: ${CurrencyFormatter.format(spent)}',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
@@ -167,7 +166,7 @@ class BudgetListPage extends GetView<BudgetController> {
                                 ),
                               ),
                               Text(
-                                'Budget: $currency${limit.toStringAsFixed(0)}',
+                                'Budget: ${CurrencyFormatter.format(limit)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
@@ -193,8 +192,8 @@ class BudgetListPage extends GetView<BudgetController> {
                             children: [
                               Text(
                                 remaining >= 0
-                                    ? 'Remaining: $currency${remaining.toStringAsFixed(2)}'
-                                    : 'Over budget: $currency${remaining.abs().toStringAsFixed(2)}',
+                                    ? 'Remaining: ${CurrencyFormatter.format(remaining)}'
+                                    : 'Over budget: ${CurrencyFormatter.format(remaining.abs())}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
