@@ -62,7 +62,9 @@ lib/
 - **Dynamic User Profiles**: Profile data caching linked to Firebase UIDs; read-only email display; profile picture cropping & local storage.
 - **Enterprise Notification System**: Rounded floating top-banner raw-snackbar overlays (`AppNotificationService`) with left accent strips, status-specific vector icons, and swipe-dismiss.
 - **Loading Overlay**: A premium blur overlay (`LoadingDialog`) featuring dynamic status text updates with slide-fade animation.
-- **Local DB Backup**: Indented JSON compilation of the database (`profile`, `expenses`, `categories`, `budgets`, `payment_methods`) and settings exported to a file, prompting the user with a directory picker when local storage directories are restricted.
+- **Local DB Backup & Restore**:
+  - **Backup**: Indented JSON compilation of the database (`profile`, `expenses`, `categories`, `budgets`, `payment_methods`) and settings exported to a file, prompting the user with a directory picker when local storage directories are restricted.
+  - **Restore**: Parses and validates backup JSON files (checking app, DB, backup versions and verifying matching user UIDs). Provides **Merge Mode** (keeps existing records, skips duplicates, loads missing items) and **Replace Mode** (clears all databases and imports backup entries) running inside a secure single SQLite transaction with auto-rollback on failure. Supports full GetX controller state reloading.
 
 ---
 

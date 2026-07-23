@@ -8,6 +8,19 @@ import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../controllers/settings_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../backup/presentation/controllers/backup_controller.dart';
+import '../../../backup/data/repositories/local_backup_repository.dart';
+import '../../../backup/domain/repositories/backup_repository.dart';
+import '../../../backup/domain/usecases/generate_backup_usecase.dart';
+import '../../../backup/domain/usecases/save_backup_file_usecase.dart';
+import '../../../backup/domain/usecases/select_backup_file_usecase.dart';
+import '../../../backup/domain/usecases/read_backup_usecase.dart';
+import '../../../backup/domain/usecases/validate_backup_usecase.dart';
+import '../../../backup/domain/usecases/restore_database_usecase.dart';
+import '../../../backup/domain/usecases/restore_profile_usecase.dart';
+import '../../../backup/domain/usecases/restore_expenses_usecase.dart';
+import '../../../backup/domain/usecases/restore_categories_usecase.dart';
+import '../../../backup/domain/usecases/restore_settings_usecase.dart';
 
 class SettingsPage extends GetView<SettingsController> {
   const SettingsPage({super.key});
@@ -346,14 +359,57 @@ class SettingsPage extends GetView<SettingsController> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
                 ),
-                child: ListTile(
-                  title: const Text('Backup & Restore', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(
-                    'Export all local app data to a JSON file',
-                    style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                  onTap: () => Get.toNamed('/backup'),
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: const Text('Backup Data', style: TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                        'Export all local app data to a JSON file',
+                        style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                      onTap: () => Get.toNamed('/backup'),
+                    ),
+                    Divider(height: 1, color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                    ListTile(
+                      title: const Text('Restore Data', style: TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                        'Import and recover data from a JSON backup file',
+                        style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                      onTap: () {
+                        // Register Backup features dependencies lazily if not loaded yet
+                        if (!Get.isRegistered<BackupController>()) {
+                          Get.lazyPut<BackupRepository>(() => LocalBackupRepository(), fenix: true);
+                          Get.lazyPut(() => GenerateBackupUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => SaveBackupFileUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => SelectBackupFileUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => ReadBackupUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => ValidateBackupUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => RestoreDatabaseUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => RestoreProfileUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => RestoreExpensesUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => RestoreCategoriesUseCase(Get.find()), fenix: true);
+                          Get.lazyPut(() => RestoreSettingsUseCase(Get.find()), fenix: true);
+                          
+                          Get.put(BackupController(
+                            generateBackupUseCase: Get.find(),
+                            saveBackupFileUseCase: Get.find(),
+                            selectBackupFileUseCase: Get.find(),
+                            readBackupUseCase: Get.find(),
+                            validateBackupUseCase: Get.find(),
+                            restoreDatabaseUseCase: Get.find(),
+                            restoreProfileUseCase: Get.find(),
+                            restoreExpensesUseCase: Get.find(),
+                            restoreCategoriesUseCase: Get.find(),
+                            restoreSettingsUseCase: Get.find(),
+                          ));
+                        }
+                        Get.find<BackupController>().pickAndValidateBackupFile(context);
+                      },
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 36),

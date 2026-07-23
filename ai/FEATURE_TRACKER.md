@@ -114,3 +114,22 @@ This tracker maintains project features, implementation status, and assignments.
   - [x] Confirm `namespace` and `applicationId` match package reference `com.expensio.expensio`.
 - **Remaining Tasks**: None
 - **Notes**: Solves runtime/compile errors caused by unparsed `google-services.json` credentials.
+
+### Local JSON Restore Feature
+- **Priority**: HIGH
+- **Status**: COMPLETED
+- **Assigned Agent / AI**: Antigravity
+- **Started Date**: 2026-07-24
+- **Completed Date**: 2026-07-24
+- **Dependencies**: Local JSON Backup & Restore Module, Firebase Authentication Integration
+- **Completed Tasks**:
+  - [x] Extend `BackupRepository` interface to add restore methods.
+  - [x] Implement select, read, validate, restoreDatabase, and restoreSettings in `LocalBackupRepository`.
+  - [x] Create the 8 restore use cases (`SelectBackupFileUseCase`, `ReadBackupUseCase`, `ValidateBackupUseCase`, `RestoreDatabaseUseCase`, `RestoreProfileUseCase`, `RestoreExpensesUseCase`, `RestoreCategoriesUseCase`, `RestoreSettingsUseCase`).
+  - [x] Register new use cases inside `BackupBinding` and update `BackupController` constructor.
+  - [x] Implement picker, schema validations, user UID matches, metadata checks, transaction logic, and GetX controller reloading in `BackupController`.
+  - [x] Design premium `RestorePage` UI with detail rows, Grid stats summary, and radio selection for Merge vs Replace modes.
+  - [x] Add `/restore` route in `app_routes.dart` and add "Restore Data" tile trigger inside `settings_page.dart`.
+- **Remaining Tasks**: None
+- **Notes**: Uses SQLite transaction rolls-back automatically if inserts fail to preserve schema constraint integrity.
+

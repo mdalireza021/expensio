@@ -13,6 +13,9 @@ All notable changes to this project are documented in this file. The format is b
 - **AppNotificationService**: Created custom floating banner raw-snackbars with colored indicator bars, icons, and swipe-dismiss actions.
 - **LoadingDialog**: Created BackdropFilter overlay panel with slide-fade status text updates.
 - **JSON Backup Engine**: Created local JSON database compiler and export pages.
+- **Restore Engine**: Created transaction-based SQLite parser and importer supporting both Merge and Replace modes with automatic transaction rollback.
+- **Restore Page**: Added premium Material 3 backup details information cards, stats summary grid, and radio selection controls.
+- **Restore Use Cases**: Implemented 8 modular restore usecases mapping repo operations.
 - **Directory Picker**: Integrated `file_picker` fallback selection when OS storage directories are restricted.
 
 ### Changed

@@ -21,6 +21,7 @@ This record serves as the single source of truth for the current state of the re
 6. **Android Gradle Configuration**: Registered and applied the Google Services Gradle plugin inside `settings.gradle.kts` and `app/build.gradle.kts`.
 7. **GetX Dependency Management**: Configured `ProfileBinding` and `BudgetBinding` inside the `/` dashboard page route bindings list, adding `fenix: true` to controllers to prevent lifecycle removal on route changes.
 8. **Knowledge System**: Created the `/ai` project documentation folder containing complete context, architecture, rules, roadmaps, and decision logs.
+9. **Local Restore Module**: Implemented file picker path select, JSON loading, schema version validations, user UID matching, and transactional database/settings restore use cases. Created the Material 3 `RestorePage` UI and mapped Settings page triggers.
 
 ---
 

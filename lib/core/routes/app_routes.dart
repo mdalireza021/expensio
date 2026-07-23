@@ -18,6 +18,7 @@ import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/backup/presentation/bindings/backup_binding.dart';
 import '../../features/backup/presentation/pages/backup_page.dart';
+import '../../features/backup/presentation/pages/restore_page.dart';
 
 class AppRoutes {
   static const String splash = '/splash';
@@ -31,6 +32,7 @@ class AppRoutes {
   static const String budgets = '/budgets';
   static const String profile = '/profile';
   static const String backup = '/backup';
+  static const String restore = '/restore';
 
   static final routes = <GetPage>[
     GetPage(
@@ -93,6 +95,11 @@ class AppRoutes {
     GetPage(
       name: backup,
       page: () => const BackupPage(),
+      binding: BackupBinding(),
+    ),
+    GetPage(
+      name: restore,
+      page: () => const RestorePage(),
       binding: BackupBinding(),
     ),
   ];
