@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "265641332469",
+    "project_id": "expensio-f00c5",
+    "storage_bucket": "expensio-f00c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:265641332469:android:e29351a06e0178ddc9bfbc",
+        "android_client_info": {
+          "package_name": "com.expensio.expensio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA4mQhNOWSSmWy3XfcOC_YmX0Ep1fj7qcw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
