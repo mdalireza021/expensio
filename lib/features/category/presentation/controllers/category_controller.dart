@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/category.dart';
 import '../../domain/usecases/add_category_usecase.dart';
 import '../../domain/usecases/delete_category_usecase.dart';
@@ -67,7 +68,10 @@ class CategoryController extends GetxController {
       (failure) {
         errorMessage.value = failure.message;
         isLoading.value = false;
-        Get.snackbar('Error', 'Failed to add category: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to add category: ${failure.message}',
+        );
       },
     );
   }
@@ -82,7 +86,10 @@ class CategoryController extends GetxController {
       (failure) {
         errorMessage.value = failure.message;
         isLoading.value = false;
-        Get.snackbar('Error', 'Failed to update category: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to update category: ${failure.message}',
+        );
       },
     );
   }
@@ -91,7 +98,10 @@ class CategoryController extends GetxController {
     // Check if it is a default category, or prompt warning
     final category = categories.firstWhereOrNull((c) => c.id == id);
     if (category != null && category.isDefault) {
-      Get.snackbar('Warning', 'Default categories cannot be deleted.');
+      AppNotificationService.showWarning(
+        title: 'Warning',
+        message: 'Default categories cannot be deleted.',
+      );
       return;
     }
 
@@ -104,7 +114,10 @@ class CategoryController extends GetxController {
       (failure) {
         errorMessage.value = failure.message;
         isLoading.value = false;
-        Get.snackbar('Error', 'Failed to delete category: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to delete category: ${failure.message}',
+        );
       },
     );
   }

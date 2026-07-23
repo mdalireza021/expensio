@@ -9,6 +9,7 @@ import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../../../expense/domain/entities/expense.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
+import '../../../settings/presentation/controllers/profile_controller.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -54,13 +55,18 @@ class _DashboardPageState extends State<DashboardPage> {
                               color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                             ),
                           ),
-                          Text(
-                            'Expensio User',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
+                          Obx(() {
+                            final profileController = Get.find<ProfileController>();
+                            final name = profileController.profile.value?.fullName ?? 'Expensio User';
+                            final displayName = name.trim().isEmpty ? 'Expensio User' : name;
+                            return Text(
+                              displayName,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5,
+                              ),
+                            );
+                          }),
                         ],
                       ),
                       Row(

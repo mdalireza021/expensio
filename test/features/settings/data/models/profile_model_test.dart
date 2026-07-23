@@ -6,7 +6,7 @@ void main() {
   group('ProfileModel Tests', () {
     final now = DateTime.now();
     final profileMap = {
-      'id': 1,
+      'id': '1',
       'avatar_path': 'path/to/avatar.jpg',
       'full_name': 'John Doe',
       'email': 'john.doe@example.com',
@@ -30,7 +30,7 @@ void main() {
     };
 
     final profileEntity = Profile(
-      id: 1,
+      id: '1',
       avatarPath: 'path/to/avatar.jpg',
       fullName: 'John Doe',
       email: 'john.doe@example.com',
@@ -55,7 +55,7 @@ void main() {
 
     test('should parse model from map correctly', () {
       final result = ProfileModel.fromMap(profileMap);
-      expect(result.id, equals(1));
+      expect(result.id, equals('1'));
       expect(result.fullName, equals('John Doe'));
       expect(result.email, equals('john.doe@example.com'));
       expect(result.age, equals(30));
@@ -72,7 +72,7 @@ void main() {
     test('should output correct map from toMap()', () {
       final model = ProfileModel.fromEntity(profileEntity);
       final result = model.toMap();
-      expect(result['id'], equals(1));
+      expect(result['id'], equals('1'));
       expect(result['full_name'], equals('John Doe'));
       expect(result['email'], equals('john.doe@example.com'));
       expect(result['created_at'], equals(now.toIso8601String()));

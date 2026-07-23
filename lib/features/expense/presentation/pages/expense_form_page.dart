@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/primary_button.dart';
@@ -113,25 +114,37 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
-      Get.snackbar('Error', 'Please select a category.');
+      AppNotificationService.showWarning(
+        title: 'Error',
+        message: 'Please select a category.',
+      );
       return;
     }
     if (_selectedPaymentMethod == null) {
-      Get.snackbar('Error', 'Please select a payment method.');
+      AppNotificationService.showWarning(
+        title: 'Error',
+        message: 'Please select a payment method.',
+      );
       return;
     }
 
     final amountText = _amountController.text.trim();
     final double? amount = double.tryParse(amountText);
     if (amount == null || amount <= 0) {
-      Get.snackbar('Error', 'Please enter a valid amount greater than zero.');
+      AppNotificationService.showWarning(
+        title: 'Error',
+        message: 'Please enter a valid amount greater than zero.',
+      );
       return;
     }
 
     if (amountText.contains('.')) {
       final parts = amountText.split('.');
       if (parts.length > 2 || parts[1].length > 2) {
-        Get.snackbar('Error', 'Amount cannot have more than 2 decimal places.');
+        AppNotificationService.showWarning(
+          title: 'Error',
+          message: 'Amount cannot have more than 2 decimal places.',
+        );
         return;
       }
     }
@@ -696,6 +709,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     setState(() {
       _receiptImagePath = '/assets/receipts/simulated_receipt_$receiptNum.png';
     });
-    Get.snackbar('Receipt Selected', 'Simulated receipt attached successfully.');
+    AppNotificationService.showSuccess(
+      title: 'Receipt Selected',
+      message: 'Simulated receipt attached successfully.',
+    );
   }
 }

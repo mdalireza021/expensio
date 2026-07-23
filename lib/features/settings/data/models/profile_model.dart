@@ -27,7 +27,7 @@ class ProfileModel extends Profile {
 
   factory ProfileModel.fromMap(Map<String, dynamic> map) {
     return ProfileModel(
-      id: map['id'] as int?,
+      id: map['id'] as String?,
       avatarPath: map['avatar_path'] as String?,
       fullName: map['full_name'] as String,
       email: map['email'] as String,

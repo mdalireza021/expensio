@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/budget.dart';
 import '../../domain/usecases/get_budgets_usecase.dart';
 import '../../domain/usecases/set_budget_usecase.dart';
@@ -38,7 +39,10 @@ class BudgetController extends GetxController {
     final budgetResult = await getBudgetsUseCase();
     budgetResult.fold(
       (list) => budgets.assignAll(list),
-      (failure) => Get.snackbar('Error', 'Failed to load budgets: ${failure.message}'),
+      (failure) => AppNotificationService.showError(
+        title: 'Error',
+        message: 'Failed to load budgets: ${failure.message}',
+      ),
     );
 
     // Fetch all expenses to calculate spent totals per month
@@ -85,11 +89,17 @@ class BudgetController extends GetxController {
           Get.find<ExpenseController>().loadExpenses();
         }
         Get.back();
-        Get.snackbar('Success', 'Budget set successfully for $monthStr');
+        AppNotificationService.showSuccess(
+          title: 'Success',
+          message: 'Budget set successfully for $monthStr',
+        );
       },
       (failure) {
         isSaving.value = false;
-        Get.snackbar('Error', 'Failed to set budget: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to set budget: ${failure.message}',
+        );
       },
     );
   }
@@ -103,11 +113,17 @@ class BudgetController extends GetxController {
         if (Get.isRegistered<ExpenseController>()) {
           Get.find<ExpenseController>().loadExpenses();
         }
-        Get.snackbar('Success', 'Budget deleted successfully');
+        AppNotificationService.showSuccess(
+          title: 'Success',
+          message: 'Budget deleted successfully',
+        );
       },
       (failure) {
         isLoading.value = false;
-        Get.snackbar('Error', 'Failed to delete budget: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to delete budget: ${failure.message}',
+        );
       },
     );
   }

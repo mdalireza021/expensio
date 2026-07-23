@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/state_widgets.dart';
@@ -280,7 +281,10 @@ class CategoryListPage extends GetView<CategoryController> {
               onPressed: () {
                 final name = nameController.text.trim();
                 if (name.isEmpty) {
-                  Get.snackbar('Field Required', 'Please enter category name');
+                  AppNotificationService.showWarning(
+                    title: 'Field Required',
+                    message: 'Please enter category name',
+                  );
                   return;
                 }
                 if (isEdit) {

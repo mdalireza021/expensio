@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/profile.dart';
 import '../../domain/usecases/get_profile_usecase.dart';
 import '../../domain/usecases/save_profile_usecase.dart';
@@ -281,31 +282,22 @@ class ProfileController extends GetxController {
       result.fold(
         (newPath) {
           avatarPath.value = newPath;
-          Get.snackbar(
-            'Success',
-            'Avatar selected successfully',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green.withValues(alpha: 0.1),
-            colorText: Colors.green,
+          AppNotificationService.showSuccess(
+            title: 'Success',
+            message: 'Avatar selected successfully',
           );
         },
         (failure) {
-          Get.snackbar(
-            'Error',
-            'Failed to process avatar: ${failure.message}',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.red.withValues(alpha: 0.1),
-            colorText: Colors.red,
+          AppNotificationService.showError(
+            title: 'Error',
+            message: 'Failed to process avatar: ${failure.message}',
           );
         },
       );
     } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Camera or Gallery permission was denied or failed to select: $e',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.withValues(alpha: 0.1),
-        colorText: Colors.red,
+      AppNotificationService.showError(
+        title: 'Error',
+        message: 'Camera or Gallery permission was denied or failed to select: $e',
       );
     } finally {
       isLoading.value = false;
@@ -314,10 +306,9 @@ class ProfileController extends GetxController {
 
   Future<void> removeAvatar() async {
     avatarPath.value = null;
-    Get.snackbar(
-      'Avatar Removed',
-      'Avatar will be removed from your profile when you save.',
-      snackPosition: SnackPosition.BOTTOM,
+    AppNotificationService.showInfo(
+      title: 'Avatar Removed',
+      message: 'Avatar will be removed from your profile when you save.',
     );
   }
 
@@ -353,12 +344,9 @@ class ProfileController extends GetxController {
 
   Future<void> saveProfile() async {
     if (!formKey.currentState!.validate() || !validateAndScroll()) {
-      Get.snackbar(
-        'Validation Error',
-        'Please correct the highlighted fields.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.withValues(alpha: 0.1),
-        colorText: Colors.red,
+      AppNotificationService.showWarning(
+        title: 'Validation Error',
+        message: 'Please correct the highlighted fields.',
       );
       return;
     }
@@ -370,7 +358,7 @@ class ProfileController extends GetxController {
     final now = DateTime.now();
 
     final newOrUpdatedProfile = Profile(
-      id: 1, // Fixed single profile ID
+      id: profile.value?.id,
       avatarPath: avatarPath.value,
       fullName: cleanText(fullNameController.text),
       email: cleanText(emailController.text),
@@ -405,21 +393,15 @@ class ProfileController extends GetxController {
           await removeAvatarUseCase();
         }
         await loadProfile();
-        Get.snackbar(
-          'Success',
-          'Profile saved successfully',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.withValues(alpha: 0.1),
-          colorText: Colors.green,
+        AppNotificationService.showSuccess(
+          title: 'Success',
+          message: 'Profile saved successfully',
         );
       },
       (failure) {
-        Get.snackbar(
-          'Error',
-          'Failed to save profile: ${failure.message}',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.withValues(alpha: 0.1),
-          colorText: Colors.red,
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to save profile: ${failure.message}',
         );
       },
     );
@@ -434,19 +416,15 @@ class ProfileController extends GetxController {
         profile.value = null;
         _clearFields();
         hasUnsavedChanges.value = false;
-        Get.snackbar(
-          'Profile Reset',
-          'All profile fields have been cleared.',
-          snackPosition: SnackPosition.BOTTOM,
+        AppNotificationService.showInfo(
+          title: 'Profile Reset',
+          message: 'All profile fields have been cleared.',
         );
       },
       (failure) {
-        Get.snackbar(
-          'Error',
-          'Failed to reset profile: ${failure.message}',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.withValues(alpha: 0.1),
-          colorText: Colors.red,
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to reset profile: ${failure.message}',
         );
       },
     );
@@ -459,21 +437,15 @@ class ProfileController extends GetxController {
         profile.value = null;
         _clearFields();
         hasUnsavedChanges.value = false;
-        Get.snackbar(
-          'Profile Deleted',
-          'Your profile has been permanently deleted.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.withValues(alpha: 0.1),
-          colorText: Colors.red,
+        AppNotificationService.showSuccess(
+          title: 'Profile Deleted',
+          message: 'Your profile has been permanently deleted.',
         );
       },
       (failure) {
-        Get.snackbar(
-          'Error',
-          'Failed to delete profile: ${failure.message}',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.withValues(alpha: 0.1),
-          colorText: Colors.red,
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to delete profile: ${failure.message}',
         );
       },
     );
@@ -481,10 +453,9 @@ class ProfileController extends GetxController {
 
   Future<void> discardChanges() async {
     await loadProfile();
-    Get.snackbar(
-      'Discarded',
-      'Unsaved changes discarded.',
-      snackPosition: SnackPosition.BOTTOM,
+    AppNotificationService.showInfo(
+      title: 'Discarded',
+      message: 'Unsaved changes discarded.',
     );
   }
 }

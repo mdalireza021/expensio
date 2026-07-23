@@ -133,3 +133,68 @@ Get.lazyPut<ExpenseRepository>(() => ExpenseRepositoryImpl(
 ));
 ```
 **Crucially, the Presentation layer (controllers and pages) and the Domain layer (usecases and entities) require zero code changes.** The UI remains completely decoupled.
+
+---
+
+## 🔒 Firebase Authentication Flow
+
+Expensio uses Firebase Authentication for secure user sign-in.
+- **Login Method**: Email and Password.
+- **Session Persistence**: Managed automatically by the Firebase SDK.
+- **Session Protection**: Upon startup, the app loads `SplashPage` and queries `FirebaseAuth.instance` to assess session credentials:
+  - If authenticated, it checks and creates/loads the Sqflite Profile database entry linked to the Firebase UID, then redirects to `/` (Dashboard).
+  - If unauthenticated, it redirects to `/login` (LoginPage).
+- **Remember Me Option**: Saves the user's email address in `SharedPreferences` to pre-populate the login form.
+
+---
+
+## 👤 User Profile Architecture
+
+Each authenticated user owns a single local profile mapped to their Firebase UID.
+- **Storage**:
+  - **Firebase UID**: Used as the primary key (`TEXT PRIMARY KEY`) in the SQLite `profile` table (Database version 4).
+  - **Profile Details**: Cached inside Sqflite locally.
+  - **Profile Email**: Sourced from the active Firebase Auth session. Read-only in the UI.
+  - **Avatar**: Picked from Gallery/Camera, cropped, compressed, and stored locally in the application document directory (file path reference stored in the profile database).
+- **Methods**:
+  - `saveProfile`: Saves or inserts the current fields.
+  - `discardChanges`: Restores the form fields to match database values.
+  - `resetProfile`: Clears all details in the profile.
+  - `deleteProfile`: Deletes the SQLite record and deletes the avatar image file.
+
+---
+
+## 💾 Backup & Restore Module
+
+Expensio supports full database exports to a single JSON file.
+- **Content**: Collects the `profile` row, `expenses` list, `categories` list, `budgets` list, `payment_methods` list, and Settings `SharedPreferences` keys.
+- **Format**: Pretty-printed JSON file (indented).
+- **Metadata**: Included in the export:
+  - `app_version`
+  - `backup_version`
+  - `created_time` (ISO8601)
+  - `database_version`
+  - `user_uid` (Firebase UID)
+- **Save Location**: Downloads folder where supported by OS. On platforms where folder access is restricted (e.g., modern Android/iOS sandbox), the app prompts the user to select their preferred save folder using the custom directory picker.
+- **FileName Convention**: `Expensio_Backup_YYYY_MM_DD_HH_MM_SS.json`
+
+---
+
+## 🔔 Reusable Enterprise Notification System
+
+Expensio provides a stylized custom banner alert system defined in `core/services/app_notification_service.dart`.
+- **API**: Static helper calls `AppNotificationService.showSuccess()`, `showError()`, `showWarning()`, `showInfo()`.
+- **Design System**:
+  - Floating top card configuration.
+  - Accent colored left border matching the alert type.
+  - Theme-aware container background colors (dark mode/light mode adaptive).
+  - Clean vector icons, auto-dismiss (3s), and swipe-dismiss gesture support.
+
+---
+
+## 🌀 Reusable Loading Dialog
+
+A beautiful, overlay status loader widget located in `core/widgets/loading_dialog.dart`.
+- **Visuals**: Modern spinning circular indicator inside a styled circular ring, container with backdrop blur filter (`BackdropFilter`) and rounded corners (24px).
+- **Updates**: Exposes a `ValueNotifier<String>` so controllers can update the loading status text dynamically with smooth slide-fade transitions (e.g., from `"Preparing data..."` to `"Saving file..."`).
+

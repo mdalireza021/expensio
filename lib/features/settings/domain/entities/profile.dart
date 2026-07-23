@@ -1,5 +1,5 @@
 class Profile {
-  final int? id;
+  final String? id;
   final String? avatarPath;
   final String fullName;
   final String email;
@@ -46,7 +46,7 @@ class Profile {
   });
 
   Profile copyWith({
-    int? id,
+    String? id,
     String? avatarPath,
     String? fullName,
     String? email,

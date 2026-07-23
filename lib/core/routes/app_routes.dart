@@ -13,8 +13,15 @@ import '../../features/settings/presentation/bindings/profile_binding.dart';
 import '../../features/settings/presentation/pages/profile_page.dart';
 import '../../features/budget/presentation/bindings/budget_binding.dart';
 import '../../features/budget/presentation/pages/budget_list_page.dart';
+import '../../features/auth/presentation/bindings/auth_binding.dart';
+import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/backup/presentation/bindings/backup_binding.dart';
+import '../../features/backup/presentation/pages/backup_page.dart';
 
 class AppRoutes {
+  static const String splash = '/splash';
+  static const String login = '/login';
   static const String dashboard = '/';
   static const String expenseForm = '/expense-form';
   static const String expenseDetail = '/expense-detail';
@@ -23,6 +30,7 @@ class AppRoutes {
   static const String statistics = '/statistics';
   static const String budgets = '/budgets';
   static const String profile = '/profile';
+  static const String backup = '/backup';
 
   static final routes = <GetPage>[
     GetPage(
@@ -70,6 +78,20 @@ class AppRoutes {
       name: profile,
       page: () => const ProfilePage(),
       binding: ProfileBinding(),
+    ),
+    GetPage(
+      name: splash,
+      page: () => const SplashPage(),
+    ),
+    GetPage(
+      name: login,
+      page: () => const LoginPage(),
+      binding: AuthBinding(),
+    ),
+    GetPage(
+      name: backup,
+      page: () => const BackupPage(),
+      binding: BackupBinding(),
     ),
   ];
 }

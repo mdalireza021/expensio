@@ -159,6 +159,7 @@ class ProfilePage extends GetView<ProfileController> {
                                         focusNode: controller.emailFocus,
                                         nextFocusNode: controller.phoneFocus,
                                         isRequired: true,
+                                        readOnly: true,
                                         keyboardType: TextInputType.emailAddress,
                                         prefixIcon: Icons.email_outlined,
                                       ),

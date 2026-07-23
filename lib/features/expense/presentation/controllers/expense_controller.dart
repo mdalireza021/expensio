@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../../category/domain/entities/category.dart';
 import '../../domain/entities/expense.dart';
 import '../../domain/entities/payment_method.dart';
@@ -245,11 +246,17 @@ class ExpenseController extends GetxController {
         isSaving.value = false;
         loadExpenses();
         Get.back();
-        Get.snackbar('Success', 'Expense added successfully.');
+        AppNotificationService.showSuccess(
+          title: 'Success',
+          message: 'Expense added successfully.',
+        );
       },
       (failure) {
         isSaving.value = false;
-        Get.snackbar('Error', 'Failed to save: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to save: ${failure.message}',
+        );
       },
     );
   }
@@ -262,11 +269,17 @@ class ExpenseController extends GetxController {
         isSaving.value = false;
         loadExpenses();
         Get.back();
-        Get.snackbar('Success', 'Expense updated successfully.');
+        AppNotificationService.showSuccess(
+          title: 'Success',
+          message: 'Expense updated successfully.',
+        );
       },
       (failure) {
         isSaving.value = false;
-        Get.snackbar('Error', 'Failed to update: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to update: ${failure.message}',
+        );
       },
     );
   }
@@ -286,11 +299,17 @@ class ExpenseController extends GetxController {
     result.fold(
       (success) {
         loadExpenses();
-        Get.snackbar('Success', 'Expense deleted successfully.');
+        AppNotificationService.showSuccess(
+          title: 'Success',
+          message: 'Expense deleted successfully.',
+        );
       },
       (failure) {
         isLoading.value = false;
-        Get.snackbar('Error', 'Failed to delete: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to delete: ${failure.message}',
+        );
       },
     );
   }

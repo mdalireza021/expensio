@@ -42,7 +42,7 @@ class FakeProfileRepository implements ProfileRepository {
   Future<Result<Profile, Failure>> resetProfile() async {
     mockProfile = null;
     return Success(Profile(
-      id: 1,
+      id: '1',
       fullName: '',
       email: '',
       createdAt: DateTime.now(),

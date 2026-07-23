@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../../category/domain/entities/category.dart';
 import '../../../expense/domain/entities/expense.dart';
 import '../../../expense/domain/usecases/get_expenses_usecase.dart';
@@ -48,7 +49,10 @@ class StatisticsController extends GetxController {
       },
       (failure) {
         isLoading.value = false;
-        Get.snackbar('Error', 'Failed to load statistics: ${failure.message}');
+        AppNotificationService.showError(
+          title: 'Error',
+          message: 'Failed to load statistics: ${failure.message}',
+        );
       },
     );
   }

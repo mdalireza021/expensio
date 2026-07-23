@@ -21,7 +21,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: _onConfigure,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -87,7 +87,7 @@ class DatabaseHelper {
     // 5. Profile Table
     await db.execute('''
       CREATE TABLE profile (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT PRIMARY KEY,
         avatar_path TEXT,
         full_name TEXT NOT NULL,
         email TEXT NOT NULL,
@@ -134,6 +134,34 @@ class DatabaseHelper {
       await db.execute('''
         CREATE TABLE profile (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
+          avatar_path TEXT,
+          full_name TEXT NOT NULL,
+          email TEXT NOT NULL,
+          phone_number TEXT,
+          date_of_birth TEXT,
+          age INTEGER,
+          gender TEXT,
+          occupation TEXT,
+          company TEXT,
+          home_address TEXT,
+          city TEXT,
+          state TEXT,
+          country TEXT,
+          postal_code TEXT,
+          currency TEXT,
+          language TEXT,
+          timezone TEXT,
+          bio TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 4) {
+      await db.execute('DROP TABLE IF EXISTS profile');
+      await db.execute('''
+        CREATE TABLE profile (
+          id TEXT PRIMARY KEY,
           avatar_path TEXT,
           full_name TEXT NOT NULL,
           email TEXT NOT NULL,

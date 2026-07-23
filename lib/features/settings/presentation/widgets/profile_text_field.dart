@@ -7,6 +7,7 @@ class ProfileTextField extends StatelessWidget {
   final FocusNode? focusNode;
   final FocusNode? nextFocusNode;
   final bool isRequired;
+  final bool readOnly;
   final TextInputType keyboardType;
   final int? maxLines;
   final int? maxLength;
@@ -22,6 +23,7 @@ class ProfileTextField extends StatelessWidget {
     this.focusNode,
     this.nextFocusNode,
     this.isRequired = false,
+    this.readOnly = false,
     this.keyboardType = TextInputType.text,
     this.maxLines = 1,
     this.maxLength,
@@ -60,6 +62,7 @@ class ProfileTextField extends StatelessWidget {
           TextFormField(
             controller: controller,
             focusNode: focusNode,
+            readOnly: readOnly,
             keyboardType: keyboardType,
             maxLines: maxLines,
             maxLength: maxLength,
