@@ -1,87 +1,133 @@
-import 'package:get/get.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../../category/domain/entities/category.dart';
 import '../../domain/entities/expense.dart';
 import '../../domain/entities/payment_method.dart';
-import '../../domain/usecases/add_expense_usecase.dart';
-import '../../domain/usecases/delete_expense_usecase.dart';
-import '../../domain/usecases/get_expenses_usecase.dart';
-import '../../domain/usecases/get_payment_methods_usecase.dart';
-import '../../domain/usecases/update_expense_usecase.dart';
+import '../providers/expense_providers.dart';
 
-class ExpenseController extends GetxController {
-  final GetExpensesUseCase getExpensesUseCase;
-  final AddExpenseUseCase addExpenseUseCase;
-  final UpdateExpenseUseCase updateExpenseUseCase;
-  final DeleteExpenseUseCase deleteExpenseUseCase;
-  final GetPaymentMethodsUseCase getPaymentMethodsUseCase;
+part 'expense_controller.g.dart';
 
-  ExpenseController({
-    required this.getExpensesUseCase,
-    required this.addExpenseUseCase,
-    required this.updateExpenseUseCase,
-    required this.deleteExpenseUseCase,
-    required this.getPaymentMethodsUseCase,
+class ExpenseState {
+  final List<Expense> expenses;
+  final List<PaymentMethod> paymentMethods;
+  final List<Category> categoriesList;
+
+  final double todayTotal;
+  final double weekTotal;
+  final double monthTotal;
+  final double totalExpenses;
+
+  final bool isLoading;
+  final bool isSaving;
+  final String errorMessage;
+
+  final String searchQuery;
+  final int? selectedCategoryId;
+  final int? selectedPaymentMethodId;
+  final String selectedDateRange; // 'All', 'Today', 'Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'Custom'
+  final DateTime? customStartDate;
+  final DateTime? customEndDate;
+  final String sortBy; // 'date_desc', 'date_asc', 'amount_desc', 'amount_asc', 'title_asc', 'title_desc'
+
+  ExpenseState({
+    this.expenses = const [],
+    this.paymentMethods = const [],
+    this.categoriesList = const [],
+    this.todayTotal = 0.0,
+    this.weekTotal = 0.0,
+    this.monthTotal = 0.0,
+    this.totalExpenses = 0.0,
+    this.isLoading = false,
+    this.isSaving = false,
+    this.errorMessage = '',
+    this.searchQuery = '',
+    this.selectedCategoryId,
+    this.selectedPaymentMethodId,
+    this.selectedDateRange = 'All',
+    this.customStartDate,
+    this.customEndDate,
+    this.sortBy = 'date_desc',
   });
 
-  // State Lists
-  final expenses = <Expense>[].obs;
-  final paymentMethods = <PaymentMethod>[].obs;
-  final categoriesList = <Category>[].obs; // To populate form dropdowns
+  ExpenseState copyWith({
+    List<Expense>? expenses,
+    List<PaymentMethod>? paymentMethods,
+    List<Category>? categoriesList,
+    double? todayTotal,
+    double? weekTotal,
+    double? monthTotal,
+    double? totalExpenses,
+    bool? isLoading,
+    bool? isSaving,
+    String? errorMessage,
+    String? searchQuery,
+    int? selectedCategoryId,
+    int? selectedPaymentMethodId,
+    String? selectedDateRange,
+    DateTime? customStartDate,
+    DateTime? customEndDate,
+    String? sortBy,
+    bool clearCategoryId = false,
+    bool clearPaymentMethodId = false,
+    bool clearStartDate = false,
+    bool clearEndDate = false,
+  }) {
+    return ExpenseState(
+      expenses: expenses ?? this.expenses,
+      paymentMethods: paymentMethods ?? this.paymentMethods,
+      categoriesList: categoriesList ?? this.categoriesList,
+      todayTotal: todayTotal ?? this.todayTotal,
+      weekTotal: weekTotal ?? this.weekTotal,
+      monthTotal: monthTotal ?? this.monthTotal,
+      totalExpenses: totalExpenses ?? this.totalExpenses,
+      isLoading: isLoading ?? this.isLoading,
+      isSaving: isSaving ?? this.isSaving,
+      errorMessage: errorMessage ?? this.errorMessage,
+      searchQuery: searchQuery ?? this.searchQuery,
+      selectedCategoryId: clearCategoryId ? null : (selectedCategoryId ?? this.selectedCategoryId),
+      selectedPaymentMethodId: clearPaymentMethodId ? null : (selectedPaymentMethodId ?? this.selectedPaymentMethodId),
+      selectedDateRange: selectedDateRange ?? this.selectedDateRange,
+      customStartDate: clearStartDate ? null : (customStartDate ?? this.customStartDate),
+      customEndDate: clearEndDate ? null : (customEndDate ?? this.customEndDate),
+      sortBy: sortBy ?? this.sortBy,
+    );
+  }
+}
 
-  // Summary totals for Dashboard stats
-  final todayTotal = 0.0.obs;
-  final weekTotal = 0.0.obs;
-  final monthTotal = 0.0.obs;
-  final totalExpenses = 0.0.obs;
-
-  // Loading States
-  final isLoading = false.obs;
-  final isSaving = false.obs;
-  final errorMessage = ''.obs;
-
-  // Filter States
-  final searchQuery = ''.obs;
-  final selectedCategoryId = RxnInt();
-  final selectedPaymentMethodId = RxnInt();
-  final selectedDateRange = 'All'.obs; // 'All', 'Today', 'Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'Custom'
-  final customStartDate = Rxn<DateTime>();
-  final customEndDate = Rxn<DateTime>();
-
-  // Sorting State
-  final sortBy = 'date_desc'.obs; // 'date_desc', 'date_asc', 'amount_desc', 'amount_asc', 'title_asc', 'title_desc'
-
+@riverpod
+class ExpenseController extends _$ExpenseController {
   @override
-  void onInit() {
-    super.onInit();
-    loadAllRequiredData();
+  ExpenseState build() {
+    Future.microtask(() => loadAllRequiredData());
+    return ExpenseState(isLoading: true);
   }
 
   Future<void> loadAllRequiredData() async {
-    isLoading.value = true;
-    errorMessage.value = '';
-    
+    state = state.copyWith(isLoading: true, errorMessage: '');
+
     // Fetch payment methods
-    final pmResult = await getPaymentMethodsUseCase();
+    final pmResult = await ref.read(getPaymentMethodsUseCaseProvider)();
+    List<PaymentMethod> pmsList = [];
     pmResult.fold(
-      (pms) => paymentMethods.assignAll(pms),
-      (failure) => errorMessage.value = failure.message,
+      (pms) => pmsList = pms,
+      (failure) {
+        state = state.copyWith(isLoading: false, errorMessage: failure.message);
+        return;
+      },
     );
 
-    // Initial expenses load
+    state = state.copyWith(paymentMethods: pmsList);
     await loadExpenses();
   }
 
-  // Reload lists with current filters and sorting parameters
   Future<void> loadExpenses() async {
-    isLoading.value = true;
-    errorMessage.value = '';
+    state = state.copyWith(isLoading: true, errorMessage: '');
 
     DateTime? start;
     DateTime? end;
 
     final now = DateTime.now();
-    switch (selectedDateRange.value) {
+    switch (state.selectedDateRange) {
       case 'Today':
         start = DateTime(now.year, now.month, now.day);
         end = DateTime(now.year, now.month, now.day, 23, 59, 59);
@@ -92,7 +138,6 @@ class ExpenseController extends GetxController {
         end = DateTime(yesterday.year, yesterday.month, yesterday.day, 23, 59, 59);
         break;
       case 'This Week':
-        // Start of week
         final daysToSubtract = now.weekday - 1;
         final startOfWeek = now.subtract(Duration(days: daysToSubtract));
         start = DateTime(startOfWeek.year, startOfWeek.month, startOfWeek.day);
@@ -117,50 +162,48 @@ class ExpenseController extends GetxController {
         end = DateTime(prevYear, prevMonth, lastDay, 23, 59, 59);
         break;
       case 'Custom':
-        start = customStartDate.value;
-        end = customEndDate.value;
+        start = state.customStartDate;
+        end = state.customEndDate;
         break;
       default:
         start = null;
         end = null;
     }
 
-    final result = await getExpensesUseCase(
-      query: searchQuery.value,
+    final result = await ref.read(getExpensesUseCaseProvider)(
+      query: state.searchQuery,
       startDate: start,
       endDate: end,
-      categoryId: selectedCategoryId.value,
-      paymentMethodId: selectedPaymentMethodId.value,
-      sortBy: sortBy.value,
+      categoryId: state.selectedCategoryId,
+      paymentMethodId: state.selectedPaymentMethodId,
+      sortBy: state.sortBy,
     );
 
     result.fold(
       (success) {
-        expenses.assignAll(success);
+        state = state.copyWith(
+          expenses: success,
+          isLoading: false,
+        );
         calculateSummaryStats();
-        isLoading.value = false;
       },
       (failure) {
-        errorMessage.value = failure.message;
-        isLoading.value = false;
+        state = state.copyWith(
+          errorMessage: failure.message,
+          isLoading: false,
+        );
       },
     );
   }
 
   Future<void> calculateSummaryStats() async {
-    final result = await getExpensesUseCase();
+    final result = await ref.read(getExpensesUseCaseProvider)();
     result.fold(
       (allExpenses) {
         final now = DateTime.now();
-        
-        // Define day boundaries
         final todayStart = DateTime(now.year, now.month, now.day);
-        
-        // Define week boundaries
         final daysToSubtract = now.weekday - 1;
         final startOfWeek = DateTime(now.year, now.month, now.day).subtract(Duration(days: daysToSubtract));
-        
-        // Define month boundaries
         final startOfMonth = DateTime(now.year, now.month, 1);
 
         double todaySum = 0;
@@ -171,7 +214,7 @@ class ExpenseController extends GetxController {
         for (var exp in allExpenses) {
           final expDate = exp.expenseDate;
           totalSum += exp.amount;
-          
+
           if (expDate.isAfter(todayStart) || expDate.isAtSameMomentAs(todayStart)) {
             todaySum += exp.amount;
           }
@@ -183,110 +226,124 @@ class ExpenseController extends GetxController {
           }
         }
 
-        todayTotal.value = todaySum;
-        weekTotal.value = weekSum;
-        monthTotal.value = monthSum;
-        totalExpenses.value = totalSum;
+        state = state.copyWith(
+          todayTotal: todaySum,
+          weekTotal: weekSum,
+          monthTotal: monthSum,
+          totalExpenses: totalSum,
+        );
       },
       (failure) {},
     );
   }
 
-  // Filter setters
   void setSearchQuery(String val) {
-    searchQuery.value = val;
+    state = state.copyWith(searchQuery: val);
     loadExpenses();
   }
 
   void setCategoryFilter(int? catId) {
-    selectedCategoryId.value = catId;
+    state = state.copyWith(
+      selectedCategoryId: catId,
+      clearCategoryId: catId == null,
+    );
     loadExpenses();
   }
 
   void setPaymentMethodFilter(int? pmId) {
-    selectedPaymentMethodId.value = pmId;
+    state = state.copyWith(
+      selectedPaymentMethodId: pmId,
+      clearPaymentMethodId: pmId == null,
+    );
     loadExpenses();
   }
 
   void setDateRangeFilter(String range) {
-    selectedDateRange.value = range;
+    state = state.copyWith(selectedDateRange: range);
     if (range != 'Custom') {
       loadExpenses();
     }
   }
 
   void setCustomDateRange(DateTime start, DateTime end) {
-    customStartDate.value = start;
-    customEndDate.value = end;
-    selectedDateRange.value = 'Custom';
+    state = state.copyWith(
+      customStartDate: start,
+      customEndDate: end,
+      selectedDateRange: 'Custom',
+      clearStartDate: false,
+      clearEndDate: false,
+    );
     loadExpenses();
   }
 
   void setSortOption(String sort) {
-    sortBy.value = sort;
+    state = state.copyWith(sortBy: sort);
     loadExpenses();
   }
 
   void clearFilters() {
-    searchQuery.value = '';
-    selectedCategoryId.value = null;
-    selectedPaymentMethodId.value = null;
-    selectedDateRange.value = 'All';
-    customStartDate.value = null;
-    customEndDate.value = null;
+    state = state.copyWith(
+      searchQuery: '',
+      clearCategoryId: true,
+      clearPaymentMethodId: true,
+      selectedDateRange: 'All',
+      clearStartDate: true,
+      clearEndDate: true,
+    );
     loadExpenses();
   }
 
-  // CRUD Actions
-  Future<void> addExpense(Expense expense) async {
-    isSaving.value = true;
-    final result = await addExpenseUseCase(expense);
-    result.fold(
+  Future<bool> addExpense(Expense expense) async {
+    state = state.copyWith(isSaving: true);
+    final result = await ref.read(addExpenseUseCaseProvider)(expense);
+    return result.fold(
       (id) {
-        isSaving.value = false;
+        state = state.copyWith(isSaving: false);
         loadExpenses();
-        Get.back();
         AppNotificationService.showSuccess(
           title: 'Success',
           message: 'Expense added successfully.',
         );
+        return true;
       },
       (failure) {
-        isSaving.value = false;
+        state = state.copyWith(isSaving: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to save: ${failure.message}',
         );
+        return false;
       },
     );
   }
 
-  Future<void> updateExpense(Expense expense) async {
-    isSaving.value = true;
-    final result = await updateExpenseUseCase(expense);
-    result.fold(
+  Future<bool> updateExpense(Expense expense) async {
+    state = state.copyWith(isSaving: true);
+    final result = await ref.read(updateExpenseUseCaseProvider)(expense);
+    return result.fold(
       (success) {
-        isSaving.value = false;
+        state = state.copyWith(isSaving: false);
         loadExpenses();
-        Get.back();
         AppNotificationService.showSuccess(
           title: 'Success',
           message: 'Expense updated successfully.',
         );
+        return true;
       },
       (failure) {
-        isSaving.value = false;
+        state = state.copyWith(isSaving: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to update: ${failure.message}',
         );
+        return false;
       },
     );
   }
 
   Future<void> duplicateExpense(Expense expense) async {
     final duplicated = expense.copyWith(
-      id: null, // clear id to create a new one
+      id: null,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
@@ -294,8 +351,8 @@ class ExpenseController extends GetxController {
   }
 
   Future<void> deleteExpense(int id) async {
-    isLoading.value = true;
-    final result = await deleteExpenseUseCase(id);
+    state = state.copyWith(isLoading: true);
+    final result = await ref.read(deleteExpenseUseCaseProvider)(id);
     result.fold(
       (success) {
         loadExpenses();
@@ -305,7 +362,7 @@ class ExpenseController extends GetxController {
         );
       },
       (failure) {
-        isLoading.value = false;
+        state = state.copyWith(isLoading: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to delete: ${failure.message}',

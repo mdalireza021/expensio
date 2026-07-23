@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -7,19 +7,18 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../domain/entities/budget.dart';
 import '../controllers/budget_controller.dart';
 
-class BudgetFormDialog extends StatefulWidget {
+class BudgetFormDialog extends ConsumerStatefulWidget {
   final Budget? budget;
 
   const BudgetFormDialog({super.key, this.budget});
 
   @override
-  State<BudgetFormDialog> createState() => _BudgetFormDialogState();
+  ConsumerState<BudgetFormDialog> createState() => _BudgetFormDialogState();
 }
 
-class _BudgetFormDialogState extends State<BudgetFormDialog> {
+class _BudgetFormDialogState extends ConsumerState<BudgetFormDialog> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
-  final _controller = Get.find<BudgetController>();
 
   late String _selectedMonth;
   late List<Map<String, String>> _monthOptions;
@@ -33,11 +32,9 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
       _amountController.text = widget.budget!.amount.toStringAsFixed(2);
       _selectedMonth = widget.budget!.month;
     } else {
-      // Default to current month
       _selectedMonth = DateFormat('yyyy-MM').format(DateTime.now());
     }
 
-    // Ensure the selected month exists in the options. If not, add it dynamically.
     if (!_monthOptions.any((opt) => opt['value'] == _selectedMonth)) {
       final parsedDate = DateFormat('yyyy-MM').parse(_selectedMonth);
       _monthOptions.insert(0, {
@@ -56,7 +53,6 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
   List<Map<String, String>> _generateMonthOptions() {
     final list = <Map<String, String>>[];
     final now = DateTime.now();
-    // Provide a selection of months (from 6 months ago up to 12 months in the future)
     for (int i = -6; i <= 12; i++) {
       final date = DateTime(now.year, now.month + i, 1);
       final display = DateFormat('MMMM yyyy').format(date);
@@ -66,10 +62,13 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
     return list;
   }
 
-  void _saveBudget() {
+  void _saveBudget() async {
     if (_formKey.currentState!.validate()) {
       final amount = double.tryParse(_amountController.text) ?? 0.0;
-      _controller.setBudget(amount, _selectedMonth);
+      await ref.read(budgetControllerProvider.notifier).setBudget(amount, _selectedMonth);
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -77,6 +76,8 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final budgetState = ref.watch(budgetControllerProvider);
 
     return Dialog(
       backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
@@ -141,7 +142,7 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
                   );
                 }).toList(),
                 onChanged: widget.budget != null
-                    ? null // Disable month selection if editing an existing budget
+                    ? null
                     : (val) {
                         if (val != null) {
                           setState(() {
@@ -198,18 +199,16 @@ class _BudgetFormDialogState extends State<BudgetFormDialog> {
               const SizedBox(height: 32),
 
               // Save button
-              Obx(() {
-                return PrimaryButton(
-                  text: 'Save Budget',
-                  isLoading: _controller.isSaving.value,
-                  onPressed: _saveBudget,
-                );
-              }),
+              PrimaryButton(
+                text: 'Save Budget',
+                isLoading: budgetState.isSaving,
+                onPressed: _saveBudget,
+              ),
               const SizedBox(height: 8),
 
               // Cancel button
               TextButton(
-                onPressed: () => Get.back(),
+                onPressed: () => Navigator.of(context).pop(),
                 child: Text(
                   'Cancel',
                   style: TextStyle(

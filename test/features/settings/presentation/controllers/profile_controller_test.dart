@@ -1,12 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:expensio/features/settings/presentation/controllers/profile_controller.dart';
-import 'package:expensio/features/settings/domain/usecases/get_profile_usecase.dart';
-import 'package:expensio/features/settings/domain/usecases/save_profile_usecase.dart';
-import 'package:expensio/features/settings/domain/usecases/update_profile_usecase.dart';
-import 'package:expensio/features/settings/domain/usecases/delete_profile_usecase.dart';
-import 'package:expensio/features/settings/domain/usecases/reset_profile_usecase.dart';
-import 'package:expensio/features/settings/domain/usecases/update_avatar_usecase.dart';
-import 'package:expensio/features/settings/domain/usecases/remove_avatar_usecase.dart';
+import 'package:expensio/features/settings/presentation/providers/profile_providers.dart';
 import 'package:expensio/features/settings/domain/repositories/profile_repository.dart';
 import 'package:expensio/core/errors/failure.dart';
 import 'package:expensio/core/utils/result.dart';
@@ -71,15 +66,12 @@ void main() {
 
     setUp(() {
       repository = FakeProfileRepository();
-      controller = ProfileController(
-        getProfileUseCase: GetProfileUseCase(repository),
-        saveProfileUseCase: SaveProfileUseCase(repository),
-        updateProfileUseCase: UpdateProfileUseCase(repository),
-        deleteProfileUseCase: DeleteProfileUseCase(repository),
-        resetProfileUseCase: ResetProfileUseCase(repository),
-        updateAvatarUseCase: UpdateAvatarUseCase(repository),
-        removeAvatarUseCase: RemoveAvatarUseCase(repository),
+      final container = ProviderContainer(
+        overrides: [
+          profileRepositoryProvider.overrideWithValue(repository),
+        ],
       );
+      controller = container.read(profileControllerProvider.notifier);
     });
 
     test('cleanText should trim spaces and remove duplicate whitespace', () {

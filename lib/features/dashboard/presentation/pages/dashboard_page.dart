@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -11,30 +12,67 @@ import '../../../expense/domain/entities/expense.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
 import '../../../settings/presentation/controllers/profile_controller.dart';
 
-class DashboardPage extends StatefulWidget {
+class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
   @override
-  State<DashboardPage> createState() => _DashboardPageState();
-}
-
-class _DashboardPageState extends State<DashboardPage> {
-  final _expenseController = Get.find<ExpenseController>();
-  final _categoryController = Get.find<CategoryController>();
-  final _budgetController = Get.find<BudgetController>();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final expenseState = ref.watch(expenseControllerProvider);
+    final profileState = ref.watch(profileControllerProvider);
+
+    final expenseController = ref.read(expenseControllerProvider.notifier);
+    final budgetController = ref.read(budgetControllerProvider.notifier);
+    final categoryController = ref.read(categoryControllerProvider.notifier);
+
+    final name = profileState.profile?.fullName ?? 'Expensio User';
+    final displayName = name.trim().isEmpty ? 'Expensio User' : name;
+
+    final currentMonthStr = DateFormat('yyyy-MM').format(DateTime.now());
+    final budgetObj = budgetController.getBudgetForMonth(currentMonthStr);
+    final monthlyBudget = budgetObj?.amount ?? 5000.0;
+    final totalSpent = expenseState.monthTotal;
+    final remaining = monthlyBudget - totalSpent;
+    final percent = (totalSpent / monthlyBudget).clamp(0.0, 1.0);
+    final hasBudgetSet = budgetObj != null;
+
+    final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+
+    final todayCard = _buildSmallStatsCard(
+      theme,
+      isDark,
+      title: 'Today',
+      amount: expenseState.todayTotal,
+      color: AppColors.primary,
+    );
+
+    final weekCard = _buildSmallStatsCard(
+      theme,
+      isDark,
+      title: 'This Week',
+      amount: expenseState.weekTotal,
+      color: AppColors.secondary,
+    );
+
+    final monthCard = _buildSmallStatsCard(
+      theme,
+      isDark,
+      title: 'This Month',
+      amount: expenseState.monthTotal,
+      color: AppColors.accent,
+    );
+
+    final showLoading = expenseState.isLoading && expenseState.expenses.isEmpty;
 
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            await _expenseController.loadExpenses();
-            await _categoryController.loadCategories();
-            await _budgetController.loadBudgets();
+            await expenseController.loadExpenses();
+            await categoryController.loadCategories();
+            await budgetController.loadBudgets();
           },
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -55,30 +93,25 @@ class _DashboardPageState extends State<DashboardPage> {
                               color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                             ),
                           ),
-                          Obx(() {
-                            final profileController = Get.find<ProfileController>();
-                            final name = profileController.profile.value?.fullName ?? 'Expensio User';
-                            final displayName = name.trim().isEmpty ? 'Expensio User' : name;
-                            return Text(
-                              displayName,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.5,
-                              ),
-                            );
-                          }),
+                          Text(
+                            displayName,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
                         ],
                       ),
                       Row(
                         children: [
                           IconButton(
                             icon: const Icon(Icons.bar_chart_rounded),
-                            onPressed: () => Get.toNamed('/statistics'),
+                            onPressed: () => context.push('/statistics'),
                             tooltip: 'Statistics',
                           ),
                           IconButton(
                             icon: const Icon(Icons.settings_rounded),
-                            onPressed: () => Get.toNamed('/settings'),
+                            onPressed: () => context.push('/settings'),
                             tooltip: 'Settings',
                           ),
                         ],
@@ -88,180 +121,140 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
 
-              // 2. Main Premium Card: Balance Overview
+              // 2. Main Balance Overview Card
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: Obx(() {
-                    final currentMonthStr = DateFormat('yyyy-MM').format(DateTime.now());
-                    final budgetObj = _budgetController.getBudgetForMonth(currentMonthStr);
-                    final monthlyBudget = budgetObj?.amount ?? 5000.0;
-                    final totalSpent = _expenseController.monthTotal.value;
-                    final remaining = monthlyBudget - totalSpent;
-                    final percent = (totalSpent / monthlyBudget).clamp(0.0, 1.0);
-                    final hasBudgetSet = budgetObj != null;
-
-                    return GestureDetector(
-                      onTap: () => Get.toNamed('/budgets'),
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isDark
-                                ? [AppColors.surfaceDark, AppColors.borderDark]
-                                : [AppColors.primary, AppColors.primaryDark],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(28),
-                          boxShadow: [
-                            BoxShadow(
-                              color: isDark
-                                  ? Colors.black.withValues(alpha: 0.3)
-                                  : theme.colorScheme.primary.withValues(alpha: 0.2),
-                              blurRadius: 20,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
+                  child: GestureDetector(
+                    onTap: () => context.push('/budgets'),
+                    child: Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [AppColors.surfaceDark, AppColors.borderDark]
+                              : [AppColors.primary, AppColors.primaryDark],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  remaining >= 0 ? 'Monthly Budget Remaining' : 'Over Monthly Budget',
-                                  style: TextStyle(
-                                    color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: isDark
+                                ? Colors.black.withValues(alpha: 0.3)
+                                : theme.colorScheme.primary.withValues(alpha: 0.2),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                remaining >= 0 ? 'Monthly Budget Remaining' : 'Over Monthly Budget',
+                                style: TextStyle(
+                                  color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                Icon(
+                              ),
+                              Icon(
                                   Icons.edit_rounded,
                                   size: 16,
                                   color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              CurrencyFormatter.format(remaining),
-                              style: TextStyle(
-                                color: remaining >= 0
-                                    ? Colors.white
-                                    : isDark
-                                        ? AppColors.error
-                                        : const Color(0xFFFFB3B3),
-                                fontSize: 32,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -1,
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            CurrencyFormatter.format(remaining),
+                            style: TextStyle(
+                              color: remaining >= 0
+                                  ? Colors.white
+                                  : isDark
+                                      ? AppColors.error
+                                      : const Color(0xFFFFB3B3),
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -1,
                             ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Spent: ${CurrencyFormatter.format(totalSpent)}',
-                                  style: TextStyle(
-                                    color: isDark ? AppColors.textPrimaryDark : Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Spent: ${CurrencyFormatter.format(totalSpent)}',
+                                style: TextStyle(
+                                  color: isDark ? AppColors.textPrimaryDark : Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
                                 ),
-                                Text(
-                                  hasBudgetSet
-                                      ? 'Budget: ${CurrencyFormatter.format(monthlyBudget)}'
-                                      : 'Default Budget: ${CurrencyFormatter.format(monthlyBudget)}',
-                                  style: TextStyle(
-                                    color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
-                                    fontSize: 12,
-                                    fontStyle: hasBudgetSet ? FontStyle.normal : FontStyle.italic,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: LinearProgressIndicator(
-                                value: percent,
-                                minHeight: 6,
-                                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                                color: remaining < 0
-                                    ? AppColors.error
-                                    : isDark
-                                        ? theme.colorScheme.primary
-                                        : Colors.white,
                               ),
+                              Text(
+                                hasBudgetSet
+                                    ? 'Budget: ${CurrencyFormatter.format(monthlyBudget)}'
+                                    : 'Default Budget: ${CurrencyFormatter.format(monthlyBudget)}',
+                                style: TextStyle(
+                                  color: isDark ? AppColors.textSecondaryDark : Colors.white.withValues(alpha: 0.8),
+                                  fontSize: 12,
+                                  fontStyle: hasBudgetSet ? FontStyle.normal : FontStyle.italic,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: LinearProgressIndicator(
+                              value: percent,
+                              minHeight: 6,
+                              backgroundColor: Colors.white.withValues(alpha: 0.2),
+                              color: remaining < 0
+                                  ? AppColors.error
+                                  : isDark
+                                      ? theme.colorScheme.primary
+                                      : Colors.white,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    );
-                  }),
+                    ),
+                  ),
                 ),
               ),
 
-              // 3. Short Stats summary blocks (Today, Week, Month)
+              // 3. Short Stats summary blocks
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  child: Obx(() {
-                    final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
-
-                    final todayCard = _buildSmallStatsCard(
-                      theme,
-                      isDark,
-                      title: 'Today',
-                      amount: _expenseController.todayTotal.value,
-                      color: AppColors.primary,
-                    );
-
-                    final weekCard = _buildSmallStatsCard(
-                      theme,
-                      isDark,
-                      title: 'This Week',
-                      amount: _expenseController.weekTotal.value,
-                      color: AppColors.secondary,
-                    );
-
-                    final monthCard = _buildSmallStatsCard(
-                      theme,
-                      isDark,
-                      title: 'This Month',
-                      amount: _expenseController.monthTotal.value,
-                      color: AppColors.accent,
-                    );
-
-                    if (isPortrait) {
-                      return Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: todayCard),
-                              const SizedBox(width: 12),
-                              Expanded(child: weekCard),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          monthCard, // Spans full width
-                        ],
-                      );
-                    } else {
-                      return Row(
-                        children: [
-                          Expanded(child: todayCard),
-                          const SizedBox(width: 12),
-                          Expanded(child: weekCard),
-                          const SizedBox(width: 12),
-                          Expanded(child: monthCard),
-                        ],
-                      );
-                    }
-                  }),
+                  child: isPortrait
+                      ? Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: todayCard),
+                                const SizedBox(width: 12),
+                                Expanded(child: weekCard),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            monthCard,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: todayCard),
+                            const SizedBox(width: 12),
+                            Expanded(child: weekCard),
+                            const SizedBox(width: 12),
+                            Expanded(child: monthCard),
+                          ],
+                        ),
                 ),
               ),
 
@@ -277,28 +270,28 @@ class _DashboardPageState extends State<DashboardPage> {
                         isDark,
                         icon: Icons.add_circle_outline_rounded,
                         label: 'Add Expense',
-                        onTap: () => Get.toNamed('/expense-form'),
+                        onTap: () => context.push('/expense-form'),
                       ),
                       _buildQuickActionBtn(
                         theme,
                         isDark,
                         icon: Icons.grid_view_rounded,
                         label: 'Categories',
-                        onTap: () => Get.toNamed('/categories'),
+                        onTap: () => context.push('/categories'),
                       ),
                       _buildQuickActionBtn(
                         theme,
                         isDark,
                         icon: Icons.pie_chart_outline_rounded,
                         label: 'Statistics',
-                        onTap: () => Get.toNamed('/statistics'),
+                        onTap: () => context.push('/statistics'),
                       ),
                       _buildQuickActionBtn(
                         theme,
                         isDark,
                         icon: Icons.settings_outlined,
                         label: 'Settings',
-                        onTap: () => Get.toNamed('/settings'),
+                        onTap: () => context.push('/settings'),
                       ),
                     ],
                   ),
@@ -315,14 +308,13 @@ class _DashboardPageState extends State<DashboardPage> {
                         children: [
                           Expanded(
                             child: SearchField(
-                              onChanged: _expenseController.setSearchQuery,
+                              onChanged: expenseController.setSearchQuery,
                               hintText: 'Search title, category, note...',
                             ),
                           ),
                           const SizedBox(width: 10),
-                          // Sort Button
                           GestureDetector(
-                            onTap: () => _showSortBottomSheet(context),
+                            onTap: () => _showSortBottomSheet(context, ref),
                             child: Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
@@ -333,27 +325,25 @@ class _DashboardPageState extends State<DashboardPage> {
                                   width: 1,
                                 ),
                               ),
-                              child: Obx(() {
-                                final isSorted = _expenseController.sortBy.value != 'date_desc';
-                                return Icon(
-                                  Icons.tune_rounded,
-                                  color: isSorted ? theme.colorScheme.primary : (isDark ? Colors.white : Colors.black),
-                                  size: 20,
-                                );
-                              }),
+                              child: Icon(
+                                Icons.tune_rounded,
+                                color: expenseState.sortBy != 'date_desc'
+                                    ? theme.colorScheme.primary
+                                    : (isDark ? Colors.white : Colors.black),
+                                size: 20,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      // Horizontal Filter Bar
-                      _buildHorizontalFilters(),
+                      _buildHorizontalFilters(context, ref),
                     ],
                   ),
                 ),
               ),
 
-              // 6. Recent Transactions Title
+              // 6. Transactions Feed Header
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -367,39 +357,36 @@ class _DashboardPageState extends State<DashboardPage> {
                           letterSpacing: -0.2,
                         ),
                       ),
-                      Obx(() {
-                        final count = _expenseController.expenses.length;
-                        return Text(
-                          '$count items',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        );
-                      }),
+                      Text(
+                        '${expenseState.expenses.length} items',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
 
               // 7. Recent Transactions List
-              Obx(() {
-                if (_expenseController.isLoading.value && _expenseController.expenses.isEmpty) {
+              () {
+                if (showLoading) {
                   return const SliverFillRemaining(
                     child: LoadingWidget(message: 'Loading transaction feed...'),
                   );
                 }
 
-                if (_expenseController.errorMessage.isNotEmpty) {
+                if (expenseState.errorMessage.isNotEmpty) {
                   return SliverFillRemaining(
                     child: AppErrorWidget(
-                      errorMessage: _expenseController.errorMessage.value,
-                      onRetry: _expenseController.loadExpenses,
+                      errorMessage: expenseState.errorMessage,
+                      onRetry: expenseController.loadExpenses,
                     ),
                   );
                 }
 
-                if (_expenseController.expenses.isEmpty) {
+                if (expenseState.expenses.isEmpty) {
                   return const SliverFillRemaining(
                     child: EmptyWidget(
                       title: 'No Expenses Found',
@@ -413,14 +400,14 @@ class _DashboardPageState extends State<DashboardPage> {
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
-                        final expense = _expenseController.expenses[index];
+                        final expense = expenseState.expenses[index];
                         return _buildExpenseListItem(context, expense, theme, isDark);
                       },
-                      childCount: _expenseController.expenses.length,
+                      childCount: expenseState.expenses.length,
                     ),
                   ),
                 );
-              }),
+              }(),
             ],
           ),
         ),
@@ -429,7 +416,7 @@ class _DashboardPageState extends State<DashboardPage> {
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        onPressed: () => Get.toNamed('/expense-form'),
+        onPressed: () => context.push('/expense-form'),
         child: const Icon(Icons.add_rounded, size: 28),
       ),
     );
@@ -524,21 +511,28 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildHorizontalFilters() {
+  Widget _buildHorizontalFilters(BuildContext context, WidgetRef ref) {
     final dateRanges = ['All', 'Today', 'Yesterday', 'This Week', 'This Month'];
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final expenseState = ref.watch(expenseControllerProvider);
+    final expenseController = ref.read(expenseControllerProvider.notifier);
+    final categoriesState = ref.watch(categoryControllerProvider);
+    final categories = categoriesState.valueOrNull ?? [];
+
+    final hasFilters = expenseState.selectedCategoryId != null ||
+        expenseState.selectedPaymentMethodId != null ||
+        expenseState.selectedDateRange != 'All';
+
+    final catName = expenseState.selectedCategoryId != null
+        ? categories.firstWhere((c) => c.id == expenseState.selectedCategoryId, orElse: () => categories.first).name
+        : 'Category';
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          // Clear filter chip if any active
-          Obx(() {
-            final hasFilters = _expenseController.selectedCategoryId.value != null ||
-                _expenseController.selectedPaymentMethodId.value != null ||
-                _expenseController.selectedDateRange.value != 'All';
-            if (!hasFilters) return const SizedBox.shrink();
-            return Padding(
+          if (hasFilters) ...[
+            Padding(
               padding: const EdgeInsets.only(right: 8.0),
               child: ActionChip(
                 elevation: 0,
@@ -546,52 +540,16 @@ class _DashboardPageState extends State<DashboardPage> {
                 side: BorderSide.none,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 label: const Text('Clear', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
-                onPressed: _expenseController.clearFilters,
+                onPressed: expenseController.clearFilters,
               ),
-            );
-          }),
-
-          // Date Range Chips
+            ),
+          ],
           ...dateRanges.map((range) {
-            return Obx(() {
-              final isSelected = _expenseController.selectedDateRange.value == range;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8.0),
-                child: ChoiceChip(
-                  label: Text(range),
-                  selected: isSelected,
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                  side: BorderSide(
-                    color: isSelected
-                        ? Theme.of(context).colorScheme.primary
-                        : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                  ),
-                  backgroundColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  onSelected: (selected) {
-                    if (selected) _expenseController.setDateRangeFilter(range);
-                  },
-                ),
-              );
-            });
-          }),
-
-          // Category filter chip
-          Obx(() {
-            final catId = _expenseController.selectedCategoryId.value;
-            final isSelected = catId != null;
-            final catName = isSelected
-                ? _categoryController.categories.firstWhereOrNull((c) => c.id == catId)?.name ?? 'Category'
-                : 'Category';
-
+            final isSelected = expenseState.selectedDateRange == range;
             return Padding(
               padding: const EdgeInsets.only(right: 8.0),
               child: ChoiceChip(
-                label: Text(catName),
+                label: Text(range),
                 selected: isSelected,
                 labelStyle: TextStyle(
                   color: isSelected ? Colors.white : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
@@ -606,114 +564,151 @@ class _DashboardPageState extends State<DashboardPage> {
                 backgroundColor: Colors.transparent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 onSelected: (selected) {
-                  _showCategoryFilterSheet();
+                  if (selected) expenseController.setDateRangeFilter(range);
                 },
               ),
             );
           }),
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: ChoiceChip(
+              label: Text(catName),
+              selected: expenseState.selectedCategoryId != null,
+              labelStyle: TextStyle(
+                color: expenseState.selectedCategoryId != null ? Colors.white : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+              side: BorderSide(
+                color: expenseState.selectedCategoryId != null
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark ? AppColors.borderDark : AppColors.borderLight),
+              ),
+              backgroundColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              onSelected: (selected) {
+                _showCategoryFilterSheet(context, ref);
+              },
+            ),
+          ),
         ],
       ),
     );
   }
 
-  void _showCategoryFilterSheet() {
+  void _showCategoryFilterSheet(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final expenseController = ref.read(expenseControllerProvider.notifier);
 
-    Get.bottomSheet(
-      Container(
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-        ),
-        padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Filter by Category',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                if (_expenseController.selectedCategoryId.value != null)
-                  TextButton(
-                    onPressed: () {
-                      _expenseController.setCategoryFilter(null);
-                      Get.back();
-                    },
-                    child: const Text('Clear', style: TextStyle(color: AppColors.error)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Flexible(
-              child: Obx(() {
-                return GridView.builder(
-                  shrinkWrap: true,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.85,
-                  ),
-                  itemCount: _categoryController.categories.length,
-                  itemBuilder: (context, idx) {
-                    final cat = _categoryController.categories[idx];
-                    final isSelected = _expenseController.selectedCategoryId.value == cat.id;
-
-                    return GestureDetector(
-                      onTap: () {
-                        _expenseController.setCategoryFilter(cat.id);
-                        Get.back();
-                      },
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Color(cat.colorValue).withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                              border: isSelected ? Border.all(color: Color(cat.colorValue), width: 2) : null,
-                            ),
-                            child: Icon(
-                              IconData(cat.iconCode, fontFamily: 'MaterialIcons'),
-                              color: Color(cat.colorValue),
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            cat.name,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              }),
-            ),
-          ],
-        ),
-      ),
+    showModalBottomSheet(
+      context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Consumer(
+          builder: (context, ref, child) {
+            final categoriesState = ref.watch(categoryControllerProvider);
+            final categories = categoriesState.valueOrNull ?? [];
+            final expenseState = ref.watch(expenseControllerProvider);
+
+            return Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Filter by Category',
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      if (expenseState.selectedCategoryId != null)
+                        TextButton(
+                          onPressed: () {
+                            expenseController.setCategoryFilter(null);
+                            Navigator.of(context).pop();
+                          },
+                          child: const Text('Clear', style: TextStyle(color: AppColors.error)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: categories.isEmpty
+                        ? const Text('No categories available.')
+                        : GridView.builder(
+                            shrinkWrap: true,
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              mainAxisSpacing: 16,
+                              crossAxisSpacing: 12,
+                              childAspectRatio: 0.85,
+                            ),
+                            itemCount: categories.length,
+                            itemBuilder: (context, idx) {
+                              final cat = categories[idx];
+                              final isSelected = expenseState.selectedCategoryId == cat.id;
+
+                              return GestureDetector(
+                                onTap: () {
+                                  expenseController.setCategoryFilter(cat.id);
+                                  Navigator.of(context).pop();
+                                },
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Color(cat.colorValue).withValues(alpha: 0.15),
+                                        shape: BoxShape.circle,
+                                        border: isSelected ? Border.all(color: Color(cat.colorValue), width: 2) : null,
+                                      ),
+                                      child: Icon(
+                                        IconData(cat.iconCode, fontFamily: 'MaterialIcons'),
+                                        color: Color(cat.colorValue),
+                                        size: 24,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      cat.name,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  void _showSortBottomSheet(BuildContext context) {
+  void _showSortBottomSheet(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final expenseController = ref.read(expenseControllerProvider.notifier);
+
     final options = [
       {'label': 'Newest Date First', 'value': 'date_desc'},
       {'label': 'Oldest Date First', 'value': 'date_asc'},
@@ -723,50 +718,58 @@ class _DashboardPageState extends State<DashboardPage> {
       {'label': 'Alphabetical (Z-A)', 'value': 'title_desc'},
     ];
 
-    Get.bottomSheet(
-      Container(
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-        ),
-        padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Sort Transactions By',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            ...options.map((opt) {
-              return Obx(() {
-                final isSelected = _expenseController.sortBy.value == opt['value'];
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    opt['label']!,
-                    style: TextStyle(
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      color: isSelected ? theme.colorScheme.primary : null,
-                    ),
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Consumer(
+          builder: (context, ref, child) {
+            final expenseState = ref.watch(expenseControllerProvider);
+
+            return Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Sort Transactions By',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  trailing: isSelected
-                      ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
-                      : null,
-                  onTap: () {
-                    _expenseController.setSortOption(opt['value']!);
-                    Get.back();
-                  },
-                );
-              });
-            }),
-          ],
-        ),
-      ),
+                  const SizedBox(height: 16),
+                  ...options.map((opt) {
+                    final isSelected = expenseState.sortBy == opt['value'];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        opt['label']!,
+                        style: TextStyle(
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected ? theme.colorScheme.primary : null,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
+                          : null,
+                      onTap: () {
+                        expenseController.setSortOption(opt['value']!);
+                        Navigator.of(context).pop();
+                      },
+                    );
+                  }),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -787,7 +790,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        onTap: () => Get.toNamed('/expense-detail', arguments: expense),
+        onTap: () => context.push('/expense-detail', extra: expense),
         leading: Container(
           width: 44,
           height: 44,

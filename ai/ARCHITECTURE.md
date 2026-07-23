@@ -1,6 +1,6 @@
 # System Architecture: Expensio
 
-Expensio uses **Enterprise Clean Architecture** coupled with **GetX** state management. The architecture is decoupled to guarantee testability, maintainability, and compatibility with future API sync integrations.
+Expensio uses **Enterprise Clean Architecture** coupled with **Riverpod** state management and **GoRouter** for routing. The architecture is decoupled to guarantee testability, maintainability, and compatibility with future REST API sync integrations.
 
 ---
 
@@ -9,9 +9,9 @@ Expensio uses **Enterprise Clean Architecture** coupled with **GetX** state mana
 ```
                                ┌─────────────────────────┐
                                │   Presentation Layer    │
-                               │  (Pages, Controllers)   │
+                               │  (Views, Controllers)   │
                                └────────────┬────────────┘
-                                            │ Calls
+                                            │ Calls / Watches
                                             ▼
                                ┌─────────────────────────┐
                                │      Domain Layer       │
@@ -26,9 +26,9 @@ Expensio uses **Enterprise Clean Architecture** coupled with **GetX** state mana
 ```
 
 ### 1. Presentation Layer (UI & State)
-- **Pages / Views**: Pure Material 3 stateless/stateful widgets. They must contain *zero* business logic.
-- **Controllers**: Extends GetX `GetxController`. Manages state variables (Rx types), handles user inputs, calls use cases, and triggers success/error notifications.
-- **Bindings**: Extends GetX `Bindings`. Declares and injects controllers, use cases, and repositories required for a route just-in-time, using `fenix: true` to support recreation.
+- **Pages / Views**: Pure Material 3 widgets extending `ConsumerWidget` or `ConsumerStatefulWidget`. They contain *zero* business logic.
+- **Controllers**: Extends Riverpod's generated `Notifier` or `AsyncNotifier`. Manages immutable state objects, handles user actions, calls use cases, and triggers success/error notifications.
+- **Providers**: Declared globally to coordinate dependency injection and state management lifetimes.
 
 ### 2. Domain Layer (Pure Business Logic)
 - **Entities**: Simple, immutable Dart models representing core data structures. They are independent of external packages, databases, and network adapters.
@@ -47,7 +47,7 @@ Expensio uses **Enterprise Clean Architecture** coupled with **GetX** state mana
 ## 🔄 Data Flow Example (Dashboard Greeting)
 
 ```
-[DashboardPage] ────► [Obx widget] ────► [ProfileController.profile]
+[DashboardPage] ────► [ref.watch(profileControllerProvider)]
        │
        ▼ (Loads Profile)
 [GetProfileUseCase.call()] ────► [ProfileRepositoryImpl.getProfile()]
@@ -61,10 +61,10 @@ Expensio uses **Enterprise Clean Architecture** coupled with **GetX** state mana
 
 ---
 
-## 💉 Dependency Injection & Lifetime Rules
-Expensio orchestrates dependencies using GetX's dependency injection container:
-- **`Get.lazyPut<T>(..., fenix: true)`**: Instantiates dependencies only when needed. The `fenix: true` parameter ensures that even if route changes dispose of a controller, the factory template is preserved to support recreation.
-- **`Get.put(..., permanent: true)`**: Used for core controllers (like `AuthController` or `SettingsController`) that must stay active for the entire application life cycle.
+## 💉 Dependency Injection & Provider Lifetimes
+Expensio orchestrates dependencies using Riverpod providers:
+- **`@riverpod` (Auto-disposed by default)**: Instantiates controller state or dependency instances on demand. Disposed automatically when they are no longer watched.
+- **`ref.keepAlive()`**: Used inside core controllers or configurations (like `SettingsController` or dependency instances) that must remain active for the entire application life cycle.
 
 ---
 

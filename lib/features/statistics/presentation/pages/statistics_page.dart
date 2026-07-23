@@ -1,29 +1,31 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/state_widgets.dart';
 import '../controllers/statistics_controller.dart';
 
-class StatisticsPage extends GetView<StatisticsController> {
+class StatisticsPage extends ConsumerWidget {
   const StatisticsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final statsState = ref.watch(statisticsControllerProvider);
 
     return Scaffold(
       appBar: const CustomAppBar(title: 'Analytics'),
       body: SafeArea(
-        child: Obx(() {
-          if (controller.isLoading.value) {
+        child: () {
+          if (statsState.isLoading) {
             return const LoadingWidget(message: 'Gathering insights...');
           }
 
-          if (controller.monthlyExpenses.isEmpty) {
+          if (statsState.monthlyExpenses.isEmpty) {
             return const EmptyWidget(
               title: 'No Data for Analytics',
               description: 'Record expenses this month to view charts.',
@@ -37,29 +39,29 @@ class StatisticsPage extends GetView<StatisticsController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Stats Summary Cards
-                _buildOverviewStats(theme, isDark),
+                _buildOverviewStats(theme, isDark, statsState),
                 const SizedBox(height: 24),
 
                 // 2. Weekly Spending Bar Chart
-                _buildWeeklyChartSection(theme, isDark),
+                _buildWeeklyChartSection(theme, isDark, statsState),
                 const SizedBox(height: 24),
 
                 // 3. Category Breakdown Pie/Donut Chart
-                _buildCategoryDonutSection(theme, isDark),
+                _buildCategoryDonutSection(theme, isDark, statsState),
                 const SizedBox(height: 24),
 
-                // 4. Top Spending Categories list with progress indicators
-                _buildTopCategoriesList(theme, isDark),
+                // 4. Top Spending Categories list
+                _buildTopCategoriesList(theme, isDark, statsState),
                 const SizedBox(height: 20),
               ],
             ),
           );
-        }),
+        }(),
       ),
     );
   }
 
-  Widget _buildOverviewStats(ThemeData theme, bool isDark) {
+  Widget _buildOverviewStats(ThemeData theme, bool isDark, StatisticsState state) {
     return Row(
       children: [
         Expanded(
@@ -82,7 +84,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  CurrencyFormatter.format(controller.totalSpent.value),
+                  CurrencyFormatter.format(state.totalSpent),
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 22),
                 ),
               ],
@@ -110,7 +112,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  CurrencyFormatter.format(controller.averageDaily.value),
+                  CurrencyFormatter.format(state.averageDaily),
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, fontSize: 22),
                 ),
               ],
@@ -121,7 +123,7 @@ class StatisticsPage extends GetView<StatisticsController> {
     );
   }
 
-  Widget _buildWeeklyChartSection(ThemeData theme, bool isDark) {
+  Widget _buildWeeklyChartSection(ThemeData theme, bool isDark, StatisticsState state) {
     final daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Container(
@@ -174,7 +176,8 @@ class StatisticsPage extends GetView<StatisticsController> {
                 ),
                 borderData: FlBorderData(show: false),
                 barGroups: List.generate(7, (index) {
-                  final val = controller.weeklyDayTotals[index];
+                  final val = state.weeklyDayTotals[index];
+                  final maxVal = state.weeklyDayTotals.reduce((a, b) => a > b ? a : b);
                   return BarChartGroupData(
                     x: index,
                     barRods: [
@@ -185,7 +188,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                         borderRadius: BorderRadius.circular(6),
                         backDrawRodData: BackgroundBarChartRodData(
                           show: true,
-                          toY: controller.weeklyDayTotals.reduce((a, b) => a > b ? a : b) * 1.1 + 10,
+                          toY: maxVal * 1.1 + 10,
                           color: isDark ? AppColors.borderDark : AppColors.borderLight.withValues(alpha: 0.5),
                         ),
                       ),
@@ -214,7 +217,7 @@ class StatisticsPage extends GetView<StatisticsController> {
     );
   }
 
-  Widget _buildCategoryDonutSection(ThemeData theme, bool isDark) {
+  Widget _buildCategoryDonutSection(ThemeData theme, bool isDark, StatisticsState state) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -241,7 +244,7 @@ class StatisticsPage extends GetView<StatisticsController> {
                     PieChartData(
                       sectionsSpace: 4,
                       centerSpaceRadius: 40,
-                      sections: _buildPieChartSections(),
+                      sections: _buildPieChartSections(state),
                     ),
                   ),
                 ),
@@ -252,9 +255,9 @@ class StatisticsPage extends GetView<StatisticsController> {
                 flex: 5,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: controller.categoryTotals.keys.take(4).map((cat) {
-                    final amount = controller.categoryTotals[cat] ?? 0.0;
-                    final percent = (amount / controller.totalSpent.value) * 100;
+                  children: state.categoryTotals.keys.take(4).map((cat) {
+                    final amount = state.categoryTotals[cat] ?? 0.0;
+                    final percent = state.totalSpent > 0 ? (amount / state.totalSpent) * 100 : 0.0;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8.0),
                       child: Row(
@@ -296,8 +299,8 @@ class StatisticsPage extends GetView<StatisticsController> {
     );
   }
 
-  List<PieChartSectionData> _buildPieChartSections() {
-    final totals = controller.categoryTotals;
+  List<PieChartSectionData> _buildPieChartSections(StatisticsState state) {
+    final totals = state.categoryTotals;
     if (totals.isEmpty) return [];
 
     return totals.entries.map((entry) {
@@ -312,8 +315,8 @@ class StatisticsPage extends GetView<StatisticsController> {
     }).toList();
   }
 
-  Widget _buildTopCategoriesList(ThemeData theme, bool isDark) {
-    final totalSpent = controller.totalSpent.value;
+  Widget _buildTopCategoriesList(ThemeData theme, bool isDark, StatisticsState state) {
+    final totalSpent = state.totalSpent;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -330,7 +333,7 @@ class StatisticsPage extends GetView<StatisticsController> {
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 16),
-          ...controller.categoryTotals.entries.map((entry) {
+          ...state.categoryTotals.entries.map((entry) {
             final cat = entry.key;
             final amount = entry.value;
             final percent = totalSpent > 0 ? (amount / totalSpent) : 0.0;

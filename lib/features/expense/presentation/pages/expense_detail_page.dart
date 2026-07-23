@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -7,16 +8,16 @@ import '../../../../core/widgets/custom_app_bar.dart';
 import '../../domain/entities/expense.dart';
 import '../controllers/expense_controller.dart';
 
-class ExpenseDetailPage extends StatelessWidget {
-  const ExpenseDetailPage({super.key});
+class ExpenseDetailPage extends ConsumerWidget {
+  final Expense expense;
+
+  const ExpenseDetailPage({super.key, required this.expense});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final controller = Get.find<ExpenseController>();
-
-    final Expense expense = Get.arguments as Expense;
+    final controller = ref.read(expenseControllerProvider.notifier);
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -27,21 +28,21 @@ class ExpenseDetailPage extends StatelessWidget {
             tooltip: 'Duplicate',
             onPressed: () {
               controller.duplicateExpense(expense);
-              Get.back(); // Return to list after duplication
+              context.pop();
             },
           ),
           IconButton(
             icon: const Icon(Icons.edit_rounded, size: 20),
             tooltip: 'Edit',
             onPressed: () {
-              Get.offAndToNamed('/expense-form', arguments: {'expense': expense, 'isEdit': true});
+              context.replace('/expense-form', extra: {'expense': expense, 'isEdit': true});
             },
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline_rounded, size: 20),
             color: theme.colorScheme.error,
             tooltip: 'Delete',
-            onPressed: () => _confirmDelete(context, expense, controller),
+            onPressed: () => _confirmDelete(context, ref, expense),
           ),
         ],
       ),
@@ -293,39 +294,42 @@ class ExpenseDetailPage extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, Expense expense, ExpenseController controller) {
+  void _confirmDelete(BuildContext context, WidgetRef ref, Expense expense) {
     if (expense.id == null) return;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    Get.dialog(
-      AlertDialog(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        title: const Text('Delete Expense'),
-        content: Text('Are you sure you want to permanently delete "${expense.title}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+          title: const Text('Delete Expense'),
+          content: Text('Are you sure you want to permanently delete "${expense.title}"?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+              ),
             ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: Colors.white,
-              elevation: 0,
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              onPressed: () {
+                ref.read(expenseControllerProvider.notifier).deleteExpense(expense.id!);
+                Navigator.of(context).pop(); // close dialog
+                context.pop(); // return to list page
+              },
+              child: const Text('Delete'),
             ),
-            onPressed: () {
-              controller.deleteExpense(expense.id!);
-              Get.back(); // close dialog
-              Get.back(); // return to list page
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

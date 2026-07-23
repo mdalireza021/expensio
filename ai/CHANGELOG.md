@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ---
 
+## [1.2.0] — 2026-07-24
+
+### Changed
+- **Architectural Migration**: Refactored the entire application to replace GetX with Riverpod for state management.
+- **Provider System**: Created global dependency injection providers using Riverpod Annotations and `build_runner` code generation.
+- **GoRouter Integration**: Replaced GetX navigation routing with declarative GoRouter routing and built auth-based auto-redirection.
+- **Removed GetX Binding Modules**: Deleted all unused binding files, streamlining the presentation setup.
+- **Codebase Cleanliness**: Addressed and resolved all static analysis lints and warnings to maintain a pristine warning-free status.
+
+### Fixed
+- **Testing suite**: Rewrote `ProfileController` unit tests to run within Riverpod `ProviderContainer` scopes.
+
+---
+
 ## [1.1.0] — 2026-07-24
 
 ### Added

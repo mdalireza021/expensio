@@ -1,47 +1,24 @@
-import 'package:get/get.dart';
+import 'package:collection/collection.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/category.dart';
-import '../../domain/usecases/add_category_usecase.dart';
-import '../../domain/usecases/delete_category_usecase.dart';
-import '../../domain/usecases/get_categories_usecase.dart';
-import '../../domain/usecases/update_category_usecase.dart';
+import '../providers/category_providers.dart';
 
-class CategoryController extends GetxController {
-  final GetCategoriesUseCase getCategoriesUseCase;
-  final AddCategoryUseCase addCategoryUseCase;
-  final UpdateCategoryUseCase updateCategoryUseCase;
-  final DeleteCategoryUseCase deleteCategoryUseCase;
+part 'category_controller.g.dart';
 
-  CategoryController({
-    required this.getCategoriesUseCase,
-    required this.addCategoryUseCase,
-    required this.updateCategoryUseCase,
-    required this.deleteCategoryUseCase,
-  });
-
-  final categories = <Category>[].obs;
-  final isLoading = false.obs;
-  final errorMessage = ''.obs;
-
+@riverpod
+class CategoryController extends _$CategoryController {
   @override
-  void onInit() {
-    super.onInit();
-    loadCategories();
+  FutureOr<List<Category>> build() async {
+    return await loadCategories();
   }
 
-  Future<void> loadCategories() async {
-    isLoading.value = true;
-    errorMessage.value = '';
-    final result = await getCategoriesUseCase();
-    result.fold(
-      (success) {
-        categories.assignAll(success);
-        isLoading.value = false;
-      },
-      (failure) {
-        errorMessage.value = failure.message;
-        isLoading.value = false;
-      },
+  Future<List<Category>> loadCategories() async {
+    final getCategories = ref.read(getCategoriesUseCaseProvider);
+    final result = await getCategories();
+    return result.fold(
+      (categories) => categories,
+      (failure) => throw Exception(failure.message),
     );
   }
 
@@ -52,7 +29,7 @@ class CategoryController extends GetxController {
   }) async {
     if (name.trim().isEmpty) return;
 
-    isLoading.value = true;
+    state = const AsyncValue.loading();
     final newCategory = Category(
       name: name.trim(),
       iconCode: iconCode,
@@ -60,43 +37,45 @@ class CategoryController extends GetxController {
       isDefault: false,
     );
 
-    final result = await addCategoryUseCase(newCategory);
-    result.fold(
-      (id) {
-        loadCategories(); // Refresh list
-      },
-      (failure) {
-        errorMessage.value = failure.message;
-        isLoading.value = false;
-        AppNotificationService.showError(
-          title: 'Error',
-          message: 'Failed to add category: ${failure.message}',
-        );
-      },
-    );
+    final addUseCase = ref.read(addCategoryUseCaseProvider);
+    final result = await addUseCase(newCategory);
+
+    state = await AsyncValue.guard(() async {
+      return result.fold(
+        (id) => loadCategories(),
+        (failure) {
+          AppNotificationService.showError(
+            title: 'Error',
+            message: 'Failed to add category: ${failure.message}',
+          );
+          throw Exception(failure.message);
+        },
+      );
+    });
   }
 
   Future<void> updateCategory(Category category) async {
-    isLoading.value = true;
-    final result = await updateCategoryUseCase(category);
-    result.fold(
-      (success) {
-        loadCategories(); // Refresh list
-      },
-      (failure) {
-        errorMessage.value = failure.message;
-        isLoading.value = false;
-        AppNotificationService.showError(
-          title: 'Error',
-          message: 'Failed to update category: ${failure.message}',
-        );
-      },
-    );
+    state = const AsyncValue.loading();
+    final updateUseCase = ref.read(updateCategoryUseCaseProvider);
+    final result = await updateUseCase(category);
+
+    state = await AsyncValue.guard(() async {
+      return result.fold(
+        (success) => loadCategories(),
+        (failure) {
+          AppNotificationService.showError(
+            title: 'Error',
+            message: 'Failed to update category: ${failure.message}',
+          );
+          throw Exception(failure.message);
+        },
+      );
+    });
   }
 
   Future<void> deleteCategory(int id) async {
-    // Check if it is a default category, or prompt warning
-    final category = categories.firstWhereOrNull((c) => c.id == id);
+    final currentList = state.valueOrNull ?? [];
+    final category = currentList.firstWhereOrNull((c) => c.id == id);
     if (category != null && category.isDefault) {
       AppNotificationService.showWarning(
         title: 'Warning',
@@ -105,20 +84,21 @@ class CategoryController extends GetxController {
       return;
     }
 
-    isLoading.value = true;
-    final result = await deleteCategoryUseCase(id);
-    result.fold(
-      (success) {
-        loadCategories(); // Refresh list
-      },
-      (failure) {
-        errorMessage.value = failure.message;
-        isLoading.value = false;
-        AppNotificationService.showError(
-          title: 'Error',
-          message: 'Failed to delete category: ${failure.message}',
-        );
-      },
-    );
+    state = const AsyncValue.loading();
+    final deleteUseCase = ref.read(deleteCategoryUseCaseProvider);
+    final result = await deleteUseCase(id);
+
+    state = await AsyncValue.guard(() async {
+      return result.fold(
+        (success) => loadCategories(),
+        (failure) {
+          AppNotificationService.showError(
+            title: 'Error',
+            message: 'Failed to delete category: ${failure.message}',
+          );
+          throw Exception(failure.message);
+        },
+      );
+    });
   }
 }

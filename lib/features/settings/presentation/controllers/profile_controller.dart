@@ -1,46 +1,70 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/profile.dart';
-import '../../domain/usecases/get_profile_usecase.dart';
-import '../../domain/usecases/save_profile_usecase.dart';
-import '../../domain/usecases/update_profile_usecase.dart';
-import '../../domain/usecases/delete_profile_usecase.dart';
-import '../../domain/usecases/reset_profile_usecase.dart';
-import '../../domain/usecases/update_avatar_usecase.dart';
-import '../../domain/usecases/remove_avatar_usecase.dart';
+import '../providers/profile_providers.dart';
 
-class ProfileController extends GetxController {
-  final GetProfileUseCase getProfileUseCase;
-  final SaveProfileUseCase saveProfileUseCase;
-  final UpdateProfileUseCase updateProfileUseCase;
-  final DeleteProfileUseCase deleteProfileUseCase;
-  final ResetProfileUseCase resetProfileUseCase;
-  final UpdateAvatarUseCase updateAvatarUseCase;
-  final RemoveAvatarUseCase removeAvatarUseCase;
+part 'profile_controller.g.dart';
 
-  ProfileController({
-    required this.getProfileUseCase,
-    required this.saveProfileUseCase,
-    required this.updateProfileUseCase,
-    required this.deleteProfileUseCase,
-    required this.resetProfileUseCase,
-    required this.updateAvatarUseCase,
-    required this.removeAvatarUseCase,
+class ProfileState {
+  final Profile? profile;
+  final bool isLoading;
+  final bool isSaving;
+  final String? errorMessage;
+  final bool hasUnsavedChanges;
+  final String? avatarPath;
+  final String? selectedGender;
+  final String? selectedCurrency;
+  final String? selectedLanguage;
+  final String? selectedTimezone;
+
+  ProfileState({
+    this.profile,
+    this.isLoading = false,
+    this.isSaving = false,
+    this.errorMessage,
+    this.hasUnsavedChanges = false,
+    this.avatarPath,
+    this.selectedGender,
+    this.selectedCurrency = '৳',
+    this.selectedLanguage,
+    this.selectedTimezone,
   });
 
-  // State Variables
-  final isLoading = false.obs;
-  final isSaving = false.obs;
-  final errorMessage = RxnString();
-  final profile = Rxn<Profile>();
-  final hasUnsavedChanges = false.obs;
+  ProfileState copyWith({
+    Profile? profile,
+    bool? isLoading,
+    bool? isSaving,
+    String? errorMessage,
+    bool? hasUnsavedChanges,
+    String? avatarPath,
+    String? selectedGender,
+    String? selectedCurrency,
+    String? selectedLanguage,
+    String? selectedTimezone,
+    bool clearAvatar = false,
+    bool clearGender = false,
+    bool clearLanguage = false,
+    bool clearTimezone = false,
+  }) {
+    return ProfileState(
+      profile: profile ?? this.profile,
+      isLoading: isLoading ?? this.isLoading,
+      isSaving: isSaving ?? this.isSaving,
+      errorMessage: errorMessage ?? this.errorMessage,
+      hasUnsavedChanges: hasUnsavedChanges ?? this.hasUnsavedChanges,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
+      selectedGender: clearGender ? null : (selectedGender ?? this.selectedGender),
+      selectedCurrency: selectedCurrency ?? this.selectedCurrency,
+      selectedLanguage: clearLanguage ? null : (selectedLanguage ?? this.selectedLanguage),
+      selectedTimezone: clearTimezone ? null : (selectedTimezone ?? this.selectedTimezone),
+    );
+  }
+}
 
-  // Form Key
-  final formKey = GlobalKey<FormState>();
-
-  // Text Controllers
+@riverpod
+class ProfileController extends _$ProfileController {
   final fullNameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
@@ -55,7 +79,6 @@ class ProfileController extends GetxController {
   final postalCodeController = TextEditingController();
   final bioController = TextEditingController();
 
-  // Focus Nodes for scrolling on invalid fields
   final fullNameFocus = FocusNode();
   final emailFocus = FocusNode();
   final phoneFocus = FocusNode();
@@ -70,75 +93,80 @@ class ProfileController extends GetxController {
   final postalCodeFocus = FocusNode();
   final bioFocus = FocusNode();
 
-  // Observables for Dropdowns & Selectors
-  final avatarPath = RxnString();
-  final selectedGender = RxnString();
-  final selectedCurrency = RxnString();
-  final selectedLanguage = RxnString();
-  final selectedTimezone = RxnString();
+  final formKey = GlobalKey<FormState>();
 
   @override
-  void onInit() {
-    super.onInit();
-    loadProfile();
-  }
+  ProfileState build() {
+    ref.onDispose(() {
+      fullNameController.dispose();
+      emailController.dispose();
+      phoneController.dispose();
+      dobController.dispose();
+      ageController.dispose();
+      occupationController.dispose();
+      companyController.dispose();
+      addressController.dispose();
+      cityController.dispose();
+      stateController.dispose();
+      countryController.dispose();
+      postalCodeController.dispose();
+      bioController.dispose();
 
-  @override
-  void onClose() {
-    // Dispose controllers
-    fullNameController.dispose();
-    emailController.dispose();
-    phoneController.dispose();
-    dobController.dispose();
-    ageController.dispose();
-    occupationController.dispose();
-    companyController.dispose();
-    addressController.dispose();
-    cityController.dispose();
-    stateController.dispose();
-    countryController.dispose();
-    postalCodeController.dispose();
-    bioController.dispose();
+      fullNameFocus.dispose();
+      emailFocus.dispose();
+      phoneFocus.dispose();
+      dobFocus.dispose();
+      ageFocus.dispose();
+      occupationFocus.dispose();
+      companyFocus.dispose();
+      addressFocus.dispose();
+      cityFocus.dispose();
+      stateFocus.dispose();
+      countryFocus.dispose();
+      postalCodeFocus.dispose();
+      bioFocus.dispose();
+    });
 
-    // Dispose Focus Nodes
-    fullNameFocus.dispose();
-    emailFocus.dispose();
-    phoneFocus.dispose();
-    dobFocus.dispose();
-    ageFocus.dispose();
-    occupationFocus.dispose();
-    companyFocus.dispose();
-    addressFocus.dispose();
-    cityFocus.dispose();
-    stateFocus.dispose();
-    countryFocus.dispose();
-    postalCodeFocus.dispose();
-    bioFocus.dispose();
+    // Fetch profile asynchronously on startup
+    Future.microtask(() => loadProfile());
 
-    super.onClose();
+    return ProfileState(isLoading: true);
   }
 
   Future<void> loadProfile() async {
-    isLoading.value = true;
-    errorMessage.value = null;
+    state = state.copyWith(isLoading: true, errorMessage: null);
 
-    final result = await getProfileUseCase();
+    final getProfile = ref.read(getProfileUseCaseProvider);
+    final result = await getProfile();
+
     result.fold(
       (loadedProfile) {
-        profile.value = loadedProfile;
+        state = state.copyWith(
+          profile: loadedProfile,
+          isLoading: false,
+          avatarPath: loadedProfile?.avatarPath,
+          selectedGender: loadedProfile?.gender,
+          selectedCurrency: loadedProfile?.currency ?? '৳',
+          selectedLanguage: loadedProfile?.language,
+          selectedTimezone: loadedProfile?.timezone,
+          hasUnsavedChanges: false,
+        );
+
         if (loadedProfile != null) {
           _populateFields(loadedProfile);
         } else {
           _clearFields();
         }
-        hasUnsavedChanges.value = false;
+
         _setupChangeListeners();
       },
       (failure) {
-        errorMessage.value = failure.message;
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: failure.message,
+        );
       },
     );
-    isLoading.value = false;
   }
 
   void _populateFields(Profile p) {
@@ -155,12 +183,6 @@ class ProfileController extends GetxController {
     countryController.text = p.country ?? '';
     postalCodeController.text = p.postalCode ?? '';
     bioController.text = p.bio ?? '';
-
-    avatarPath.value = p.avatarPath;
-    selectedGender.value = p.gender;
-    selectedCurrency.value = p.currency;
-    selectedLanguage.value = p.language;
-    selectedTimezone.value = p.timezone;
   }
 
   void _clearFields() {
@@ -177,12 +199,6 @@ class ProfileController extends GetxController {
     countryController.clear();
     postalCodeController.clear();
     bioController.clear();
-
-    avatarPath.value = null;
-    selectedGender.value = null;
-    selectedCurrency.value = '৳';
-    selectedLanguage.value = null;
-    selectedTimezone.value = null;
   }
 
   void _setupChangeListeners() {
@@ -202,19 +218,34 @@ class ProfileController extends GetxController {
       bioController,
     ];
     for (var c in controllers) {
+      c.removeListener(_onFieldChanged);
       c.addListener(_onFieldChanged);
     }
-    // Set up listeners for GetX observables
-    ever(avatarPath, (_) => _onFieldChanged());
-    ever(selectedGender, (_) => _onFieldChanged());
-    ever(selectedCurrency, (_) => _onFieldChanged());
-    ever(selectedLanguage, (_) => _onFieldChanged());
-    ever(selectedTimezone, (_) => _onFieldChanged());
   }
 
   void _onFieldChanged() {
-    if (isLoading.value) return;
-    hasUnsavedChanges.value = _hasUnsavedChanges();
+    if (state.isLoading) return;
+    state = state.copyWith(hasUnsavedChanges: _hasUnsavedChanges());
+  }
+
+  void updateGender(String? gender) {
+    state = state.copyWith(selectedGender: gender, clearGender: gender == null);
+    _onFieldChanged();
+  }
+
+  void updateCurrency(String? currency) {
+    state = state.copyWith(selectedCurrency: currency);
+    _onFieldChanged();
+  }
+
+  void updateLanguage(String? language) {
+    state = state.copyWith(selectedLanguage: language, clearLanguage: language == null);
+    _onFieldChanged();
+  }
+
+  void updateTimezone(String? timezone) {
+    state = state.copyWith(selectedTimezone: timezone, clearTimezone: timezone == null);
+    _onFieldChanged();
   }
 
   String cleanText(String text) {
@@ -222,7 +253,7 @@ class ProfileController extends GetxController {
   }
 
   bool _hasUnsavedChanges() {
-    final currentProfile = profile.value;
+    final currentProfile = state.profile;
     if (currentProfile == null) {
       return fullNameController.text.isNotEmpty ||
           emailController.text.isNotEmpty ||
@@ -237,11 +268,11 @@ class ProfileController extends GetxController {
           countryController.text.isNotEmpty ||
           postalCodeController.text.isNotEmpty ||
           bioController.text.isNotEmpty ||
-          avatarPath.value != null ||
-          selectedGender.value != null ||
-          selectedCurrency.value != null ||
-          selectedLanguage.value != null ||
-          selectedTimezone.value != null;
+          state.avatarPath != null ||
+          state.selectedGender != null ||
+          state.selectedCurrency != '৳' ||
+          state.selectedLanguage != null ||
+          state.selectedTimezone != null;
     }
 
     return cleanText(fullNameController.text) != currentProfile.fullName ||
@@ -249,7 +280,7 @@ class ProfileController extends GetxController {
         (cleanText(phoneController.text).isEmpty ? null : cleanText(phoneController.text)) != currentProfile.phoneNumber ||
         (dobController.text.isEmpty ? null : dobController.text) != currentProfile.dateOfBirth ||
         (ageController.text.isEmpty ? null : int.tryParse(ageController.text)) != currentProfile.age ||
-        selectedGender.value != currentProfile.gender ||
+        state.selectedGender != currentProfile.gender ||
         (cleanText(occupationController.text).isEmpty ? null : cleanText(occupationController.text)) != currentProfile.occupation ||
         (cleanText(companyController.text).isEmpty ? null : cleanText(companyController.text)) != currentProfile.company ||
         (cleanText(addressController.text).isEmpty ? null : cleanText(addressController.text)) != currentProfile.homeAddress ||
@@ -257,11 +288,11 @@ class ProfileController extends GetxController {
         (cleanText(stateController.text).isEmpty ? null : cleanText(stateController.text)) != currentProfile.state ||
         (cleanText(countryController.text).isEmpty ? null : cleanText(countryController.text)) != currentProfile.country ||
         (cleanText(postalCodeController.text).isEmpty ? null : cleanText(postalCodeController.text)) != currentProfile.postalCode ||
-        selectedCurrency.value != currentProfile.currency ||
-        selectedLanguage.value != currentProfile.language ||
-        selectedTimezone.value != currentProfile.timezone ||
+        state.selectedCurrency != currentProfile.currency ||
+        state.selectedLanguage != currentProfile.language ||
+        state.selectedTimezone != currentProfile.timezone ||
         (cleanText(bioController.text).isEmpty ? null : cleanText(bioController.text)) != currentProfile.bio ||
-        avatarPath.value != currentProfile.avatarPath;
+        state.avatarPath != currentProfile.avatarPath;
   }
 
   Future<void> pickAvatar(ImageSource source) async {
@@ -273,21 +304,23 @@ class ProfileController extends GetxController {
         maxHeight: 800,
         imageQuality: 85,
       );
-      if (image == null) {
-        return;
-      }
+      if (image == null) return;
 
-      isLoading.value = true;
-      final result = await updateAvatarUseCase(image.path);
+      state = state.copyWith(isLoading: true);
+      final updateAvatar = ref.read(updateAvatarUseCaseProvider);
+      final result = await updateAvatar(image.path);
+
       result.fold(
         (newPath) {
-          avatarPath.value = newPath;
+          state = state.copyWith(avatarPath: newPath, isLoading: false);
+          _onFieldChanged();
           AppNotificationService.showSuccess(
             title: 'Success',
             message: 'Avatar selected successfully',
           );
         },
         (failure) {
+          state = state.copyWith(isLoading: false);
           AppNotificationService.showError(
             title: 'Error',
             message: 'Failed to process avatar: ${failure.message}',
@@ -295,17 +328,17 @@ class ProfileController extends GetxController {
         },
       );
     } catch (e) {
+      state = state.copyWith(isLoading: false);
       AppNotificationService.showError(
         title: 'Error',
-        message: 'Camera or Gallery permission was denied or failed to select: $e',
+        message: 'Camera or Gallery permission denied: $e',
       );
-    } finally {
-      isLoading.value = false;
     }
   }
 
   Future<void> removeAvatar() async {
-    avatarPath.value = null;
+    state = state.copyWith(clearAvatar: true);
+    _onFieldChanged();
     AppNotificationService.showInfo(
       title: 'Avatar Removed',
       message: 'Avatar will be removed from your profile when you save.',
@@ -351,21 +384,20 @@ class ProfileController extends GetxController {
       return;
     }
 
-    isSaving.value = true;
-    errorMessage.value = null;
+    state = state.copyWith(isSaving: true);
 
-    final isNew = profile.value == null;
+    final isNew = state.profile == null;
     final now = DateTime.now();
 
     final newOrUpdatedProfile = Profile(
-      id: profile.value?.id,
-      avatarPath: avatarPath.value,
+      id: state.profile?.id,
+      avatarPath: state.avatarPath,
       fullName: cleanText(fullNameController.text),
       email: cleanText(emailController.text),
       phoneNumber: cleanText(phoneController.text).isEmpty ? null : cleanText(phoneController.text),
       dateOfBirth: dobController.text.isEmpty ? null : dobController.text,
       age: ageController.text.isEmpty ? null : int.tryParse(ageController.text),
-      gender: selectedGender.value,
+      gender: state.selectedGender,
       occupation: cleanText(occupationController.text).isEmpty ? null : cleanText(occupationController.text),
       company: cleanText(companyController.text).isEmpty ? null : cleanText(companyController.text),
       homeAddress: cleanText(addressController.text).isEmpty ? null : cleanText(addressController.text),
@@ -373,24 +405,26 @@ class ProfileController extends GetxController {
       state: cleanText(stateController.text).isEmpty ? null : cleanText(stateController.text),
       country: cleanText(countryController.text).isEmpty ? null : cleanText(countryController.text),
       postalCode: cleanText(postalCodeController.text).isEmpty ? null : cleanText(postalCodeController.text),
-      currency: selectedCurrency.value,
-      language: selectedLanguage.value,
-      timezone: selectedTimezone.value,
+      currency: state.selectedCurrency,
+      language: state.selectedLanguage,
+      timezone: state.selectedTimezone,
       bio: cleanText(bioController.text).isEmpty ? null : cleanText(bioController.text),
-      createdAt: isNew ? now : profile.value!.createdAt,
+      createdAt: isNew ? now : state.profile!.createdAt,
       updatedAt: now,
     );
 
-    // Call save or update use case
-    final result = isNew
-        ? await saveProfileUseCase(newOrUpdatedProfile)
-        : await updateProfileUseCase(newOrUpdatedProfile);
+    final saveProfileUseCaseVal = ref.read(saveProfileUseCaseProvider);
+    final updateProfileUseCaseVal = ref.read(updateProfileUseCaseProvider);
+    final removeAvatarUseCaseVal = ref.read(removeAvatarUseCaseProvider);
 
-    result.fold(
+    final result = isNew
+        ? await saveProfileUseCaseVal(newOrUpdatedProfile)
+        : await updateProfileUseCaseVal(newOrUpdatedProfile);
+
+    await result.fold(
       (success) async {
-        // If avatar was saved as null, explicitly trigger repository file removal
-        if (avatarPath.value == null && !isNew && profile.value?.avatarPath != null) {
-          await removeAvatarUseCase();
+        if (state.avatarPath == null && !isNew && state.profile?.avatarPath != null) {
+          await removeAvatarUseCaseVal();
         }
         await loadProfile();
         AppNotificationService.showSuccess(
@@ -398,24 +432,31 @@ class ProfileController extends GetxController {
           message: 'Profile saved successfully',
         );
       },
-      (failure) {
+      (failure) async {
+        state = state.copyWith(isSaving: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to save profile: ${failure.message}',
         );
       },
     );
-
-    isSaving.value = false;
   }
 
   Future<void> resetProfile() async {
-    final result = await resetProfileUseCase();
+    final resetProfileUseCaseVal = ref.read(resetProfileUseCaseProvider);
+    final result = await resetProfileUseCaseVal();
+
     result.fold(
       (resettedProfile) {
-        profile.value = null;
         _clearFields();
-        hasUnsavedChanges.value = false;
+        state = state.copyWith(
+          profile: null,
+          clearAvatar: true,
+          clearGender: true,
+          clearLanguage: true,
+          clearTimezone: true,
+          hasUnsavedChanges: false,
+        );
         AppNotificationService.showInfo(
           title: 'Profile Reset',
           message: 'All profile fields have been cleared.',
@@ -431,12 +472,20 @@ class ProfileController extends GetxController {
   }
 
   Future<void> deleteProfile() async {
-    final result = await deleteProfileUseCase();
+    final deleteProfileUseCaseVal = ref.read(deleteProfileUseCaseProvider);
+    final result = await deleteProfileUseCaseVal();
+
     result.fold(
       (success) {
-        profile.value = null;
         _clearFields();
-        hasUnsavedChanges.value = false;
+        state = state.copyWith(
+          profile: null,
+          clearAvatar: true,
+          clearGender: true,
+          clearLanguage: true,
+          clearTimezone: true,
+          hasUnsavedChanges: false,
+        );
         AppNotificationService.showSuccess(
           title: 'Profile Deleted',
           message: 'Your profile has been permanently deleted.',

@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../controllers/backup_controller.dart';
 
-class RestorePage extends GetView<BackupController> {
+class RestorePage extends ConsumerWidget {
   const RestorePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final backupState = ref.watch(backupControllerProvider);
+    final controller = ref.read(backupControllerProvider.notifier);
+
+    final isReplace = backupState.restoreModeReplace;
 
     return Scaffold(
       appBar: const CustomAppBar(title: 'Restore Ledger'),
@@ -43,14 +49,14 @@ class RestorePage extends GetView<BackupController> {
                             style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 2),
-                          Obx(() => Text(
-                                controller.backupFileName.value,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              )),
+                          Text(
+                            backupState.backupFileName,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
                     ),
@@ -76,19 +82,17 @@ class RestorePage extends GetView<BackupController> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
                 ),
-                child: Obx(() {
-                  return Column(
-                    children: [
-                      _buildDetailRow('Created Date', controller.createdDate.value),
-                      _buildDetailRow('Backup Version', controller.backupVersion.value),
-                      _buildDetailRow('Database Version', 'v${controller.dbVersion.value}'),
-                      _buildDetailRow('Application Version', 'v${controller.appVersion.value}'),
-                      _buildDetailRow('User Email', controller.userEmail.value),
-                      _buildDetailRow('User UID', controller.userUid.value, isMonospace: true),
-                      _buildDetailRow('Estimated Restore Size', controller.estRestoreSize.value),
-                    ],
-                  );
-                }),
+                child: Column(
+                  children: [
+                    _buildDetailRow('Created Date', backupState.createdDate),
+                    _buildDetailRow('Backup Version', backupState.backupVersion),
+                    _buildDetailRow('Database Version', 'v${backupState.dbVersion}'),
+                    _buildDetailRow('Application Version', 'v${backupState.appVersion}'),
+                    _buildDetailRow('User Email', backupState.userEmail),
+                    _buildDetailRow('User UID', backupState.userUid, isMonospace: true),
+                    _buildDetailRow('Estimated Restore Size', backupState.estRestoreSize),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
 
@@ -110,30 +114,30 @@ class RestorePage extends GetView<BackupController> {
                 crossAxisSpacing: 12,
                 childAspectRatio: 2.2,
                 children: [
-                  Obx(() => _buildStatCard(
-                        'Expenses',
-                        '${controller.numExpenses.value}',
-                        Icons.monetization_on_rounded,
-                        theme,
-                      )),
-                  Obx(() => _buildStatCard(
-                        'Categories',
-                        '${controller.numCategories.value}',
-                        Icons.category_rounded,
-                        theme,
-                      )),
-                  Obx(() => _buildStatCard(
-                        'Payment Modes',
-                        '${controller.numPaymentMethods.value}',
-                        Icons.payment_rounded,
-                        theme,
-                      )),
-                  Obx(() => _buildStatCard(
-                        'User Profile',
-                        controller.isProfileAvailable.value ? 'Available' : 'None',
-                        Icons.person_pin_rounded,
-                        theme,
-                      )),
+                  _buildStatCard(
+                    'Expenses',
+                    '${backupState.numExpenses}',
+                    Icons.monetization_on_rounded,
+                    theme,
+                  ),
+                  _buildStatCard(
+                    'Categories',
+                    '${backupState.numCategories}',
+                    Icons.category_rounded,
+                    theme,
+                  ),
+                  _buildStatCard(
+                    'Payment Modes',
+                    '${backupState.numPaymentMethods}',
+                    Icons.payment_rounded,
+                    theme,
+                  ),
+                  _buildStatCard(
+                    'User Profile',
+                    backupState.isProfileAvailable ? 'Available' : 'None',
+                    Icons.person_pin_rounded,
+                    theme,
+                  ),
                 ],
               ),
               const SizedBox(height: 28),
@@ -148,113 +152,107 @@ class RestorePage extends GetView<BackupController> {
                 ),
               ),
               const SizedBox(height: 10),
-              Obx(() {
-                final isReplace = controller.restoreModeReplace.value;
-
-                return Column(
-                  children: [
-                    // Mode: Merge
-                    InkWell(
-                      onTap: () => controller.restoreModeReplace.value = false,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: !isReplace
-                              ? theme.colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: !isReplace ? theme.colorScheme.primary : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                            width: !isReplace ? 1.5 : 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Radio<bool>(
-                              value: false,
-                              groupValue: isReplace,
-                              onChanged: (val) => controller.restoreModeReplace.value = false,
-                              activeColor: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Merge Data (Recommended)',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Keep existing records. Skip duplicates and load only missing items.',
-                                    style: TextStyle(fontSize: 11, color: Colors.grey),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+              Column(
+                children: [
+                  // Mode: Merge
+                  InkWell(
+                    onTap: () => controller.toggleRestoreMode(false),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: !isReplace
+                            ? theme.colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: !isReplace ? theme.colorScheme.primary : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                          width: !isReplace ? 1.5 : 1.0,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Mode: Replace
-                    InkWell(
-                      onTap: () => controller.restoreModeReplace.value = true,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isReplace
-                              ? Colors.red.withValues(alpha: isDark ? 0.15 : 0.08)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isReplace ? Colors.red : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                            width: isReplace ? 1.5 : 1.0,
+                      child: Row(
+                        children: [
+                          Radio<bool>(
+                            value: false,
+                            groupValue: isReplace,
+                            onChanged: (val) => controller.toggleRestoreMode(false),
+                            activeColor: theme.colorScheme.primary,
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            Radio<bool>(
-                              value: true,
-                              groupValue: isReplace,
-                              onChanged: (val) => controller.restoreModeReplace.value = true,
-                              activeColor: Colors.red,
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Merge Data (Recommended)',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Keep existing records. Skip duplicates and load only missing items.',
+                                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Replace All Data',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Delete all local tables and overwrite with the backup rows.',
-                                    style: TextStyle(fontSize: 11, color: Colors.grey),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                );
-              }),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Mode: Replace
+                  InkWell(
+                    onTap: () => controller.toggleRestoreMode(true),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isReplace
+                            ? Colors.red.withValues(alpha: isDark ? 0.15 : 0.08)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isReplace ? Colors.red : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                          width: isReplace ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Radio<bool>(
+                            value: true,
+                            groupValue: isReplace,
+                            onChanged: (val) => controller.toggleRestoreMode(true),
+                            activeColor: Colors.red,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Replace All Data',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Delete all local tables and overwrite with the backup rows.',
+                                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 20),
 
               // 5. Warning Card for Replace mode
-              Obx(() {
-                if (!controller.restoreModeReplace.value) return const SizedBox.shrink();
-
-                return Container(
+              if (isReplace) ...[
+                Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF2C1616) : const Color(0xFFFFEBEE),
@@ -291,8 +289,8 @@ class RestorePage extends GetView<BackupController> {
                       ),
                     ],
                   ),
-                );
-              }),
+                ),
+              ],
               const SizedBox(height: 48),
 
               // 6. Action buttons
@@ -300,7 +298,7 @@ class RestorePage extends GetView<BackupController> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Get.back(),
+                      onPressed: () => context.pop(),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -312,30 +310,28 @@ class RestorePage extends GetView<BackupController> {
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: Obx(() {
-                      final replace = controller.restoreModeReplace.value;
-
-                      return ElevatedButton(
-                        onPressed: () async {
-                          final confirm = await _showConfirmDialog(context, replace);
-                          if (confirm) {
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final confirm = await _showConfirmDialog(context, isReplace);
+                        if (confirm) {
+                          if (context.mounted) {
                             await controller.executeRestoreFlow(context);
                           }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: replace ? Colors.red : theme.colorScheme.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isReplace ? Colors.red : theme.colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Text(
-                          'Restore Now',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      );
-                    }),
+                      ),
+                      child: const Text(
+                        'Restore Now',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
                   ),
                 ],
               ),

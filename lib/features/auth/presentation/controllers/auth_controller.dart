@@ -1,80 +1,78 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/app_notification_service.dart';
-import '../../domain/entities/app_user.dart';
-import '../../domain/usecases/login_usecase.dart';
-import '../../domain/usecases/logout_usecase.dart';
-import '../../domain/usecases/observe_auth_state_usecase.dart';
-import '../../../settings/presentation/controllers/profile_controller.dart';
-import '../../../settings/domain/usecases/get_profile_usecase.dart';
-import '../../../settings/domain/usecases/save_profile_usecase.dart';
+import '../../../settings/presentation/providers/profile_providers.dart';
 import '../../../settings/domain/entities/profile.dart';
+import '../../domain/entities/app_user.dart';
+import '../providers/auth_providers.dart';
 
-class AuthController extends GetxController {
-  final LoginUseCase loginUseCase;
-  final LogoutUseCase logoutUseCase;
-  final ObserveAuthStateUseCase observeAuthStateUseCase;
-  final GetProfileUseCase getProfileUseCase;
-  final SaveProfileUseCase saveProfileUseCase;
+part 'auth_controller.g.dart';
 
-  AuthController({
-    required this.loginUseCase,
-    required this.logoutUseCase,
-    required this.observeAuthStateUseCase,
-    required this.getProfileUseCase,
-    required this.saveProfileUseCase,
+class AuthControllerState {
+  final bool isLoading;
+  final bool isPasswordVisible;
+  final bool rememberMe;
+  final AppUser? user;
+
+  AuthControllerState({
+    this.isLoading = false,
+    this.isPasswordVisible = false,
+    this.rememberMe = false,
+    this.user,
   });
 
-  final rxUser = Rxn<AppUser>();
-  final isLoading = false.obs;
-  final isPasswordVisible = false.obs;
-  final rememberMe = false.obs;
+  AuthControllerState copyWith({
+    bool? isLoading,
+    bool? isPasswordVisible,
+    bool? rememberMe,
+    AppUser? user,
+  }) {
+    return AuthControllerState(
+      isLoading: isLoading ?? this.isLoading,
+      isPasswordVisible: isPasswordVisible ?? this.isPasswordVisible,
+      rememberMe: rememberMe ?? this.rememberMe,
+      user: user ?? this.user,
+    );
+  }
+}
 
+@riverpod
+class AuthController extends _$AuthController {
+  late final SharedPreferences _prefs;
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  late final SharedPreferences _prefs;
-
   @override
-  void onInit() {
-    super.onInit();
-    _initRememberMe();
-    _listenToAuthChanges();
-  }
-
-  @override
-  void onClose() {
-    emailController.dispose();
-    passwordController.dispose();
-    super.onClose();
-  }
-
-  Future<void> _initRememberMe() async {
-    _prefs = await SharedPreferences.getInstance();
-    rememberMe.value = _prefs.getBool('auth_remember_me') ?? false;
-    if (rememberMe.value) {
+  AuthControllerState build() {
+    _prefs = ref.watch(sharedPreferencesProvider);
+    final remember = _prefs.getBool('auth_remember_me') ?? false;
+    if (remember) {
       emailController.text = _prefs.getString('auth_remembered_email') ?? '';
     }
+
+    ref.onDispose(() {
+      emailController.dispose();
+      passwordController.dispose();
+    });
+
+    return AuthControllerState(rememberMe: remember);
   }
 
-  void _listenToAuthChanges() {
-    observeAuthStateUseCase().listen((user) async {
-      rxUser.value = user;
-      if (user != null) {
-        // Logged in: check and initialize profile
-        await _ensureProfileInitialized(user);
-        // Redirect to dashboard
-        Get.offAllNamed('/');
-      } else {
-        // Logged out: redirect to login page
-        Get.offAllNamed('/login');
-      }
-    });
+  void togglePasswordVisibility() {
+    state = state.copyWith(isPasswordVisible: !state.isPasswordVisible);
+  }
+
+  void toggleRememberMe(bool value) {
+    state = state.copyWith(rememberMe: value);
   }
 
   Future<void> _ensureProfileInitialized(AppUser user) async {
-    final result = await getProfileUseCase();
+    final getProfile = ref.read(getProfileUseCaseProvider);
+    final saveProfile = ref.read(saveProfileUseCaseProvider);
+
+    final result = await getProfile();
     await result.fold(
       (profile) async {
         if (profile == null) {
@@ -86,7 +84,7 @@ class AuthController extends GetxController {
             createdAt: now,
             updatedAt: now,
           );
-          await saveProfileUseCase(newProfile);
+          await saveProfile(newProfile);
         }
       },
       (failure) async {
@@ -98,14 +96,9 @@ class AuthController extends GetxController {
           createdAt: now,
           updatedAt: now,
         );
-        await saveProfileUseCase(newProfile);
+        await saveProfile(newProfile);
       },
     );
-
-    // Refresh profile in ProfileController if it's already registered
-    if (Get.isRegistered<ProfileController>()) {
-      await Get.find<ProfileController>().loadProfile();
-    }
   }
 
   Future<void> login() async {
@@ -120,18 +113,23 @@ class AuthController extends GetxController {
       return;
     }
 
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
 
+    final loginUseCase = ref.read(loginUseCaseProvider);
     final result = await loginUseCase(email, password);
+
     result.fold(
       (user) async {
-        if (rememberMe.value) {
+        if (state.rememberMe) {
           await _prefs.setBool('auth_remember_me', true);
           await _prefs.setString('auth_remembered_email', email);
         } else {
           await _prefs.setBool('auth_remember_me', false);
           await _prefs.remove('auth_remembered_email');
         }
+        
+        await _ensureProfileInitialized(user);
+
         AppNotificationService.showSuccess(
           title: 'Welcome Back',
           message: 'Successfully logged in!',
@@ -145,15 +143,18 @@ class AuthController extends GetxController {
       },
     );
 
-    isLoading.value = false;
+    state = state.copyWith(isLoading: false);
   }
 
   Future<void> logout() async {
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
+
+    final logoutUseCase = ref.read(logoutUseCaseProvider);
     final result = await logoutUseCase();
+
     result.fold(
       (success) {
-        if (!rememberMe.value) {
+        if (!state.rememberMe) {
           emailController.clear();
         }
         passwordController.clear();
@@ -169,6 +170,7 @@ class AuthController extends GetxController {
         );
       },
     );
-    isLoading.value = false;
+
+    state = state.copyWith(isLoading: false);
   }
 }

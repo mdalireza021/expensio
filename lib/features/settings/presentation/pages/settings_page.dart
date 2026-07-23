@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
@@ -9,30 +10,31 @@ import '../controllers/settings_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../backup/presentation/controllers/backup_controller.dart';
-import '../../../backup/data/repositories/local_backup_repository.dart';
-import '../../../backup/domain/repositories/backup_repository.dart';
-import '../../../backup/domain/usecases/generate_backup_usecase.dart';
-import '../../../backup/domain/usecases/save_backup_file_usecase.dart';
-import '../../../backup/domain/usecases/select_backup_file_usecase.dart';
-import '../../../backup/domain/usecases/read_backup_usecase.dart';
-import '../../../backup/domain/usecases/validate_backup_usecase.dart';
-import '../../../backup/domain/usecases/restore_database_usecase.dart';
-import '../../../backup/domain/usecases/restore_profile_usecase.dart';
-import '../../../backup/domain/usecases/restore_expenses_usecase.dart';
-import '../../../backup/domain/usecases/restore_categories_usecase.dart';
-import '../../../backup/domain/usecases/restore_settings_usecase.dart';
 
-class SettingsPage extends GetView<SettingsController> {
+class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final categoryController = Get.find<CategoryController>();
-    final expenseController = Get.find<ExpenseController>();
-    final profileController = Get.find<ProfileController>();
+    final settingsState = ref.watch(settingsControllerProvider);
+    final profileState = ref.watch(profileControllerProvider);
+    final categoriesState = ref.watch(categoryControllerProvider);
+    final expenseState = ref.watch(expenseControllerProvider);
+
+    final categories = categoriesState.valueOrNull ?? [];
+    final paymentMethods = expenseState.paymentMethods;
+
+    final profile = profileState.profile;
+    final fullName = profile?.fullName ?? 'Set up Profile';
+    final email = profile?.email ?? 'Tap to manage personal details';
+    final avatarPath = profile?.avatarPath;
+    final occupation = profile?.occupation;
+
+    final imageFile = avatarPath != null ? File(avatarPath) : null;
+    final fileExists = imageFile != null && imageFile.existsSync();
 
     final currencies = [
       {'symbol': '৳', 'name': 'Bangladeshi Taka (৳)'},
@@ -55,113 +57,102 @@ class SettingsPage extends GetView<SettingsController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // User Profile Section
-              Obx(() {
-                final profile = profileController.profile.value;
-                final fullName = profile?.fullName ?? 'Set up Profile';
-                final email = profile?.email ?? 'Tap to manage personal details';
-                final avatarPath = profile?.avatarPath;
-                final occupation = profile?.occupation;
-
-                final imageFile = avatarPath != null ? File(avatarPath) : null;
-                final fileExists = imageFile != null && imageFile.existsSync();
-
-                return GestureDetector(
-                  onTap: () => Get.toNamed('/profile'),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 24),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                              width: 2,
-                            ),
-                          ),
-                          child: ClipOval(
-                            child: fileExists
-                                ? Image.file(
-                                    imageFile,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        _buildAvatarPlaceholder(fullName, theme),
-                                  )
-                                : _buildAvatarPlaceholder(fullName, theme),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                fullName,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                email,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? AppColors.textSecondaryDark
-                                      : AppColors.textSecondaryLight,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (occupation != null && occupation.trim().isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    occupation,
-                                    style: TextStyle(
-                                      color: theme.colorScheme.primary,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 16,
-                          color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondaryLight,
-                        ),
-                      ],
-                    ),
+              GestureDetector(
+                onTap: () => context.push('/profile'),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                );
-              }),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                            width: 2,
+                          ),
+                        ),
+                        child: ClipOval(
+                          child: fileExists
+                              ? Image.file(
+                                  imageFile,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      _buildAvatarPlaceholder(fullName, theme),
+                                )
+                              : _buildAvatarPlaceholder(fullName, theme),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullName,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              email,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? AppColors.textSecondaryDark
+                                    : AppColors.textSecondaryLight,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (occupation != null && occupation.trim().isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  occupation,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.primary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16,
+                        color: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondaryLight,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
 
               // Theme Options
               Text(
@@ -178,18 +169,16 @@ class SettingsPage extends GetView<SettingsController> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
                 ),
-                child: Obx(() {
-                  return SwitchListTile(
-                    title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                      controller.isDarkMode.value ? 'Theme set to dark mode' : 'Theme set to light mode',
-                      style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                    ),
-                    value: controller.isDarkMode.value,
-                    activeThumbColor: theme.colorScheme.primary,
-                    onChanged: controller.toggleDarkMode,
-                  );
-                }),
+                child: SwitchListTile(
+                  title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    settingsState.isDarkMode ? 'Theme set to dark mode' : 'Theme set to light mode',
+                    style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                  ),
+                  value: settingsState.isDarkMode,
+                  activeThumbColor: theme.colorScheme.primary,
+                  onChanged: (val) => ref.read(settingsControllerProvider.notifier).toggleDarkMode(val),
+                ),
               ),
               const SizedBox(height: 24),
 
@@ -212,38 +201,36 @@ class SettingsPage extends GetView<SettingsController> {
                 child: Column(
                   children: [
                     // Currency Dropdown
-                    Obx(() {
-                      return _buildDropdownRow(
-                        theme,
-                        label: 'Currency Symbol',
-                        value: controller.currencySymbol.value,
-                        items: currencies.map((c) {
-                          return DropdownMenuItem<String>(
-                            value: c['symbol'],
-                            child: Text(c['name']!),
-                          );
-                        }).toList(),
-                        onChanged: null,
-                      );
-                    }),
+                    _buildDropdownRow(
+                      theme,
+                      label: 'Currency Symbol',
+                      value: settingsState.currencySymbol,
+                      items: currencies.map((c) {
+                        return DropdownMenuItem<String>(
+                          value: c['symbol'],
+                          child: Text(c['name']!),
+                        );
+                      }).toList(),
+                      onChanged: null,
+                    ),
                     const Divider(height: 24),
                     // First Day of Week
-                    Obx(() {
-                      return _buildDropdownRow(
-                        theme,
-                        label: 'First Day of Week',
-                        value: controller.firstDayOfWeek.value,
-                        items: days.map((d) {
-                          return DropdownMenuItem<String>(
-                            value: d,
-                            child: Text(d),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) controller.setFirstDayOfWeek(val);
-                        },
-                      );
-                    }),
+                    _buildDropdownRow(
+                      theme,
+                      label: 'First Day of Week',
+                      value: settingsState.firstDayOfWeek,
+                      items: days.map((d) {
+                        return DropdownMenuItem<String>(
+                          value: d,
+                          child: Text(d),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref.read(settingsControllerProvider.notifier).setFirstDayOfWeek(val);
+                        }
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -268,50 +255,44 @@ class SettingsPage extends GetView<SettingsController> {
                 child: Column(
                   children: [
                     // Default Category
-                    Obx(() {
-                      final categories = categoryController.categories;
-                      return _buildDropdownRow<int?>(
-                        theme,
-                        label: 'Default Category',
-                        value: controller.defaultCategoryId.value,
-                        items: [
-                          const DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text('None (Select manually)'),
-                          ),
-                          ...categories.map((c) {
-                            return DropdownMenuItem<int?>(
-                              value: c.id,
-                              child: Text(c.name),
-                            );
-                          }),
-                        ],
-                        onChanged: controller.setDefaultCategory,
-                      );
-                    }),
+                    _buildDropdownRow<int?>(
+                      theme,
+                      label: 'Default Category',
+                      value: settingsState.defaultCategoryId,
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('None (Select manually)'),
+                        ),
+                        ...categories.map((c) {
+                          return DropdownMenuItem<int?>(
+                            value: c.id,
+                            child: Text(c.name),
+                          );
+                        }),
+                      ],
+                      onChanged: (val) => ref.read(settingsControllerProvider.notifier).setDefaultCategory(val),
+                    ),
                     const Divider(height: 24),
                     // Default Payment Method
-                    Obx(() {
-                      final paymentMethods = expenseController.paymentMethods;
-                      return _buildDropdownRow<int?>(
-                        theme,
-                        label: 'Default Payment Method',
-                        value: controller.defaultPaymentMethodId.value,
-                        items: [
-                          const DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text('None (Select manually)'),
-                          ),
-                          ...paymentMethods.map((pm) {
-                            return DropdownMenuItem<int?>(
-                              value: pm.id,
-                              child: Text(pm.name),
-                            );
-                          }),
-                        ],
-                        onChanged: controller.setDefaultPaymentMethod,
-                      );
-                    }),
+                    _buildDropdownRow<int?>(
+                      theme,
+                      label: 'Default Payment Method',
+                      value: settingsState.defaultPaymentMethodId,
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('None (Select manually)'),
+                        ),
+                        ...paymentMethods.map((pm) {
+                          return DropdownMenuItem<int?>(
+                            value: pm.id,
+                            child: Text(pm.name),
+                          );
+                        }),
+                      ],
+                      onChanged: (val) => ref.read(settingsControllerProvider.notifier).setDefaultPaymentMethod(val),
+                    ),
                   ],
                 ),
               ),
@@ -339,7 +320,7 @@ class SettingsPage extends GetView<SettingsController> {
                     style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                  onTap: () => Get.toNamed('/budgets'),
+                  onTap: () => context.push('/budgets'),
                 ),
               ),
               const SizedBox(height: 24),
@@ -368,7 +349,7 @@ class SettingsPage extends GetView<SettingsController> {
                         style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                       ),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                      onTap: () => Get.toNamed('/backup'),
+                      onTap: () => context.push('/backup'),
                     ),
                     Divider(height: 1, color: isDark ? AppColors.borderDark : AppColors.borderLight),
                     ListTile(
@@ -379,34 +360,7 @@ class SettingsPage extends GetView<SettingsController> {
                       ),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                       onTap: () {
-                        // Register Backup features dependencies lazily if not loaded yet
-                        if (!Get.isRegistered<BackupController>()) {
-                          Get.lazyPut<BackupRepository>(() => LocalBackupRepository(), fenix: true);
-                          Get.lazyPut(() => GenerateBackupUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => SaveBackupFileUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => SelectBackupFileUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => ReadBackupUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => ValidateBackupUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => RestoreDatabaseUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => RestoreProfileUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => RestoreExpensesUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => RestoreCategoriesUseCase(Get.find()), fenix: true);
-                          Get.lazyPut(() => RestoreSettingsUseCase(Get.find()), fenix: true);
-                          
-                          Get.put(BackupController(
-                            generateBackupUseCase: Get.find(),
-                            saveBackupFileUseCase: Get.find(),
-                            selectBackupFileUseCase: Get.find(),
-                            readBackupUseCase: Get.find(),
-                            validateBackupUseCase: Get.find(),
-                            restoreDatabaseUseCase: Get.find(),
-                            restoreProfileUseCase: Get.find(),
-                            restoreExpensesUseCase: Get.find(),
-                            restoreCategoriesUseCase: Get.find(),
-                            restoreSettingsUseCase: Get.find(),
-                          ));
-                        }
-                        Get.find<BackupController>().pickAndValidateBackupFile(context);
+                        ref.read(backupControllerProvider.notifier).pickAndValidateBackupFile(context);
                       },
                     ),
                   ],
@@ -435,7 +389,7 @@ class SettingsPage extends GetView<SettingsController> {
                     ),
                   );
                   if (confirm == true) {
-                    Get.find<AuthController>().logout();
+                    ref.read(authControllerProvider.notifier).logout();
                   }
                 },
                 style: ElevatedButton.styleFrom(

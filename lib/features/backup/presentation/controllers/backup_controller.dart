@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../../../core/widgets/loading_dialog.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
@@ -11,75 +12,110 @@ import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../../../settings/presentation/controllers/profile_controller.dart';
 import '../../../settings/presentation/controllers/settings_controller.dart';
-import '../../domain/usecases/generate_backup_usecase.dart';
-import '../../domain/usecases/save_backup_file_usecase.dart';
-import '../../domain/usecases/select_backup_file_usecase.dart';
-import '../../domain/usecases/read_backup_usecase.dart';
-import '../../domain/usecases/validate_backup_usecase.dart';
-import '../../domain/usecases/restore_database_usecase.dart';
-import '../../domain/usecases/restore_profile_usecase.dart';
-import '../../domain/usecases/restore_expenses_usecase.dart';
-import '../../domain/usecases/restore_categories_usecase.dart';
-import '../../domain/usecases/restore_settings_usecase.dart';
+import '../providers/backup_providers.dart';
 
-class BackupController extends GetxController {
-  final GenerateBackupUseCase generateBackupUseCase;
-  final SaveBackupFileUseCase saveBackupFileUseCase;
-  final SelectBackupFileUseCase selectBackupFileUseCase;
-  final ReadBackupUseCase readBackupUseCase;
-  final ValidateBackupUseCase validateBackupUseCase;
-  final RestoreDatabaseUseCase restoreDatabaseUseCase;
-  final RestoreProfileUseCase restoreProfileUseCase;
-  final RestoreExpensesUseCase restoreExpensesUseCase;
-  final RestoreCategoriesUseCase restoreCategoriesUseCase;
-  final RestoreSettingsUseCase restoreSettingsUseCase;
+part 'backup_controller.g.dart';
 
-  BackupController({
-    required this.generateBackupUseCase,
-    required this.saveBackupFileUseCase,
-    required this.selectBackupFileUseCase,
-    required this.readBackupUseCase,
-    required this.validateBackupUseCase,
-    required this.restoreDatabaseUseCase,
-    required this.restoreProfileUseCase,
-    required this.restoreExpensesUseCase,
-    required this.restoreCategoriesUseCase,
-    required this.restoreSettingsUseCase,
+class BackupState {
+  final bool isProcessing;
+  final bool isRestoring;
+  final String selectedBackupPath;
+  final String backupFileName;
+  final Map<String, dynamic>? backupMap;
+  final bool restoreModeReplace;
+
+  final String createdDate;
+  final String backupVersion;
+  final int dbVersion;
+  final String appVersion;
+  final String userEmail;
+  final String userUid;
+
+  final int numExpenses;
+  final int numCategories;
+  final int numPaymentMethods;
+  final bool isProfileAvailable;
+  final String estRestoreSize;
+
+  BackupState({
+    this.isProcessing = false,
+    this.isRestoring = false,
+    this.selectedBackupPath = '',
+    this.backupFileName = '',
+    this.backupMap,
+    this.restoreModeReplace = false,
+    this.createdDate = '',
+    this.backupVersion = '',
+    this.dbVersion = 0,
+    this.appVersion = '',
+    this.userEmail = '',
+    this.userUid = '',
+    this.numExpenses = 0,
+    this.numCategories = 0,
+    this.numPaymentMethods = 0,
+    this.isProfileAvailable = false,
+    this.estRestoreSize = '',
   });
 
-  // State flags
-  final isProcessing = false.obs;
-  final isRestoring = false.obs;
-  
-  // Backup information details mapping
-  final selectedBackupPath = ''.obs;
-  final backupFileName = ''.obs;
-  final backupMap = Rxn<Map<String, dynamic>>();
-  final restoreModeReplace = false.obs; // false = Merge, true = Replace
+  BackupState copyWith({
+    bool? isProcessing,
+    bool? isRestoring,
+    String? selectedBackupPath,
+    String? backupFileName,
+    Map<String, dynamic>? backupMap,
+    bool? restoreModeReplace,
+    String? createdDate,
+    String? backupVersion,
+    int? dbVersion,
+    String? appVersion,
+    String? userEmail,
+    String? userUid,
+    int? numExpenses,
+    int? numCategories,
+    int? numPaymentMethods,
+    bool? isProfileAvailable,
+    String? estRestoreSize,
+    bool clearBackupMap = false,
+  }) {
+    return BackupState(
+      isProcessing: isProcessing ?? this.isProcessing,
+      isRestoring: isRestoring ?? this.isRestoring,
+      selectedBackupPath: selectedBackupPath ?? this.selectedBackupPath,
+      backupFileName: backupFileName ?? this.backupFileName,
+      backupMap: clearBackupMap ? null : (backupMap ?? this.backupMap),
+      restoreModeReplace: restoreModeReplace ?? this.restoreModeReplace,
+      createdDate: createdDate ?? this.createdDate,
+      backupVersion: backupVersion ?? this.backupVersion,
+      dbVersion: dbVersion ?? this.dbVersion,
+      appVersion: appVersion ?? this.appVersion,
+      userEmail: userEmail ?? this.userEmail,
+      userUid: userUid ?? this.userUid,
+      numExpenses: numExpenses ?? this.numExpenses,
+      numCategories: numCategories ?? this.numCategories,
+      numPaymentMethods: numPaymentMethods ?? this.numPaymentMethods,
+      isProfileAvailable: isProfileAvailable ?? this.isProfileAvailable,
+      estRestoreSize: estRestoreSize ?? this.estRestoreSize,
+    );
+  }
+}
 
-  final createdDate = ''.obs;
-  final backupVersion = ''.obs;
-  final dbVersion = 0.obs;
-  final appVersion = ''.obs;
-  final userEmail = ''.obs;
-  final userUid = ''.obs;
+@riverpod
+class BackupController extends _$BackupController {
+  @override
+  BackupState build() {
+    return BackupState();
+  }
 
-  final numExpenses = 0.obs;
-  final numCategories = 0.obs;
-  final numPaymentMethods = 0.obs;
-  final isProfileAvailable = false.obs;
-  final estRestoreSize = ''.obs;
-
-  // ----------------------------------------------------
-  // BACKUP OPERATIONS
-  // ----------------------------------------------------
+  void toggleRestoreMode(bool replace) {
+    state = state.copyWith(restoreModeReplace: replace);
+  }
 
   Future<void> runBackupFlow(BuildContext context) async {
-    isProcessing.value = true;
+    state = state.copyWith(isProcessing: true);
 
-    final generateResult = await generateBackupUseCase();
+    final generateResult = await ref.read(generateBackupUseCaseProvider)();
     if (generateResult.isFailure) {
-      isProcessing.value = false;
+      state = state.copyWith(isProcessing: false);
       AppNotificationService.showError(
         title: 'Backup Failed',
         message: generateResult.failure.message,
@@ -97,7 +133,7 @@ class BackupController extends GetxController {
       await _stageDelay(statusNotifier, 'Finalizing...', 500);
       await _stageDelay(statusNotifier, 'Saving file...', 500);
 
-      var saveResult = await saveBackupFileUseCase(jsonContent);
+      var saveResult = await ref.read(saveBackupFileUseCaseProvider)(jsonContent);
 
       if (saveResult.isFailure && saveResult.failure.message.contains('Downloads directory not available')) {
         LoadingDialog.hide(context);
@@ -108,7 +144,7 @@ class BackupController extends GetxController {
 
         final selectedDirectory = await FilePicker.platform.getDirectoryPath();
         if (selectedDirectory == null || selectedDirectory.isEmpty) {
-          isProcessing.value = false;
+          state = state.copyWith(isProcessing: false);
           AppNotificationService.showWarning(
             title: 'Backup Cancelled',
             message: 'No directory was chosen for the backup.',
@@ -118,7 +154,7 @@ class BackupController extends GetxController {
 
         LoadingDialog.show(context, initialMessage: 'Saving backup file...');
         await Future.delayed(const Duration(milliseconds: 300));
-        saveResult = await saveBackupFileUseCase(jsonContent, customDirectoryPath: selectedDirectory);
+        saveResult = await ref.read(saveBackupFileUseCaseProvider)(jsonContent, customDirectoryPath: selectedDirectory);
         LoadingDialog.hide(context);
       } else {
         LoadingDialog.hide(context);
@@ -144,18 +180,14 @@ class BackupController extends GetxController {
         message: e.toString(),
       );
     } finally {
-      isProcessing.value = false;
+      state = state.copyWith(isProcessing: false);
     }
   }
 
-  // ----------------------------------------------------
-  // RESTORE OPERATIONS
-  // ----------------------------------------------------
-
   Future<void> pickAndValidateBackupFile(BuildContext context) async {
-    isProcessing.value = true;
+    state = state.copyWith(isProcessing: true);
     try {
-      final pickResult = await selectBackupFileUseCase();
+      final pickResult = await ref.read(selectBackupFileUseCaseProvider)();
       if (pickResult.isFailure) {
         AppNotificationService.showError(
           title: 'File Pick Error',
@@ -165,16 +197,13 @@ class BackupController extends GetxController {
       }
 
       final path = pickResult.success;
-      if (path == null) return; // User cancelled file selection
+      if (path == null) return;
 
-      selectedBackupPath.value = path;
-      backupFileName.value = p.basename(path);
-
-      // Display validation backdrop loader
+      // Display validation loader
       final statusNotifier = LoadingDialog.show(context, initialMessage: 'Reading backup file...');
       await Future.delayed(const Duration(milliseconds: 400));
 
-      final readResult = await readBackupUseCase(path);
+      final readResult = await ref.read(readBackupUseCaseProvider)(path);
       if (readResult.isFailure) {
         LoadingDialog.hide(context);
         AppNotificationService.showError(
@@ -187,7 +216,7 @@ class BackupController extends GetxController {
       statusNotifier.value = 'Validating backup format...';
       await Future.delayed(const Duration(milliseconds: 300));
 
-      final valResult = await validateBackupUseCase(readResult.success);
+      final valResult = await ref.read(validateBackupUseCaseProvider)(readResult.success);
       LoadingDialog.hide(context);
 
       if (valResult.isFailure) {
@@ -196,54 +225,57 @@ class BackupController extends GetxController {
       }
 
       final backupData = valResult.success;
-      backupMap.value = backupData;
-
       final metadata = backupData['metadata'] as Map<String, dynamic>;
       final data = backupData['data'] as Map<String, dynamic>;
-
-      createdDate.value = metadata['created_time'] ?? 'Unknown';
-      backupVersion.value = metadata['backup_version'] ?? '1.0';
-      dbVersion.value = metadata['database_version'] ?? 4;
-      appVersion.value = metadata['app_version'] ?? '1.0.0';
-      userUid.value = metadata['user_uid'] ?? '';
-      userEmail.value = FirebaseAuth.instance.currentUser?.email ?? 'Unknown';
 
       final expensesList = data['expenses'] as List?;
       final categoriesList = data['categories'] as List?;
       final paymentMethodsList = data['payment_methods'] as List?;
       final profile = data['profile'];
 
-      numExpenses.value = expensesList?.length ?? 0;
-      numCategories.value = categoriesList?.length ?? 0;
-      numPaymentMethods.value = paymentMethodsList?.length ?? 0;
-      isProfileAvailable.value = profile != null;
-
       final sizeInBytes = jsonEncode(backupData).length;
-      estRestoreSize.value = _formatSize(sizeInBytes);
 
-      // Navigate to premium Restore details page
-      Get.toNamed('/restore');
+      state = state.copyWith(
+        selectedBackupPath: path,
+        backupFileName: p.basename(path),
+        backupMap: backupData,
+        createdDate: metadata['created_time'] ?? 'Unknown',
+        backupVersion: metadata['backup_version'] ?? '1.0',
+        dbVersion: metadata['database_version'] ?? 4,
+        appVersion: metadata['app_version'] ?? '1.0.0',
+        userUid: metadata['user_uid'] ?? '',
+        userEmail: FirebaseAuth.instance.currentUser?.email ?? 'Unknown',
+        numExpenses: expensesList?.length ?? 0,
+        numCategories: categoriesList?.length ?? 0,
+        numPaymentMethods: paymentMethodsList?.length ?? 0,
+        isProfileAvailable: profile != null,
+        estRestoreSize: _formatSize(sizeInBytes),
+      );
+
+      if (context.mounted) {
+        context.push('/restore');
+      }
     } catch (e) {
       AppNotificationService.showError(title: 'Error', message: e.toString());
     } finally {
-      isProcessing.value = false;
+      state = state.copyWith(isProcessing: false);
     }
   }
 
   Future<void> executeRestoreFlow(BuildContext context) async {
-    final dataMap = backupMap.value;
+    final dataMap = state.backupMap;
     if (dataMap == null) return;
 
-    isRestoring.value = true;
+    state = state.copyWith(isRestoring: true);
     final statusNotifier = LoadingDialog.show(context, initialMessage: 'Preparing restore...');
-    
+
     try {
       await _stageDelay(statusNotifier, 'Reading backup...', 350);
       await _stageDelay(statusNotifier, 'Validating data...', 350);
 
       // Restore profile
       await _stageDelay(statusNotifier, 'Restoring profile...', 350);
-      final profileResult = await restoreProfileUseCase(dataMap, replaceMode: restoreModeReplace.value);
+      final profileResult = await ref.read(restoreProfileUseCaseProvider)(dataMap, replaceMode: state.restoreModeReplace);
       if (profileResult.isFailure) {
         LoadingDialog.hide(context);
         AppNotificationService.showError(title: 'Restore Failed', message: profileResult.failure.message);
@@ -253,7 +285,7 @@ class BackupController extends GetxController {
       // Restore category/payment/expenses
       await _stageDelay(statusNotifier, 'Restoring categories...', 350);
       await _stageDelay(statusNotifier, 'Restoring expenses...', 350);
-      final dbResult = await restoreDatabaseUseCase(dataMap, replaceMode: restoreModeReplace.value);
+      final dbResult = await ref.read(restoreDatabaseUseCaseProvider)(dataMap, replaceMode: state.restoreModeReplace);
       if (dbResult.isFailure) {
         LoadingDialog.hide(context);
         AppNotificationService.showError(title: 'Restore Failed', message: dbResult.failure.message);
@@ -265,7 +297,7 @@ class BackupController extends GetxController {
       final dataSection = dataMap['data'] as Map<String, dynamic>;
       final settingsMap = dataSection['settings'] as Map<String, dynamic>?;
       if (settingsMap != null) {
-        final settingsResult = await restoreSettingsUseCase(settingsMap);
+        final settingsResult = await ref.read(restoreSettingsUseCaseProvider)(settingsMap);
         if (settingsResult.isFailure) {
           LoadingDialog.hide(context);
           AppNotificationService.showError(title: 'Settings Restore Failed', message: settingsResult.failure.message);
@@ -282,8 +314,10 @@ class BackupController extends GetxController {
       await _stageDelay(statusNotifier, 'Completed.', 200);
       LoadingDialog.hide(context);
 
-      Get.back(); // Navigate out of RestorePage
-      _showRestoreSuccessDialog(context);
+      if (context.mounted) {
+        context.pop(); // Leave Restore Details Page
+        _showRestoreSuccessDialog(context);
+      }
 
       AppNotificationService.showSuccess(
         title: 'Restore Successful',
@@ -293,11 +327,9 @@ class BackupController extends GetxController {
       LoadingDialog.hide(context);
       AppNotificationService.showError(title: 'Unexpected Error', message: e.toString());
     } finally {
-      isRestoring.value = false;
+      state = state.copyWith(isRestoring: false);
     }
   }
-
-  // Helper helpers
 
   Future<void> _stageDelay(ValueNotifier<String> notifier, String message, int ms) async {
     await Future.delayed(Duration(milliseconds: ms));
@@ -311,21 +343,11 @@ class BackupController extends GetxController {
   }
 
   Future<void> _reloadControllers() async {
-    if (Get.isRegistered<SettingsController>()) {
-      await Get.find<SettingsController>().initPreferences();
-    }
-    if (Get.isRegistered<ProfileController>()) {
-      await Get.find<ProfileController>().loadProfile();
-    }
-    if (Get.isRegistered<CategoryController>()) {
-      await Get.find<CategoryController>().loadCategories();
-    }
-    if (Get.isRegistered<ExpenseController>()) {
-      await Get.find<ExpenseController>().loadExpenses();
-    }
-    if (Get.isRegistered<BudgetController>()) {
-      await Get.find<BudgetController>().loadBudgets();
-    }
+    await ref.read(settingsControllerProvider.notifier).initPreferences();
+    await ref.read(profileControllerProvider.notifier).loadProfile();
+    await ref.read(categoryControllerProvider.notifier).loadCategories();
+    await ref.read(expenseControllerProvider.notifier).loadExpenses();
+    await ref.read(budgetControllerProvider.notifier).loadBudgets();
   }
 
   void _showErrorDialog(BuildContext context, String title, String message) {
@@ -454,18 +476,18 @@ class BackupController extends GetxController {
                 ),
               ),
               const SizedBox(height: 8),
-              _buildStatsRow('Expenses', '${numExpenses.value} records'),
-              _buildStatsRow('Categories', '${numCategories.value} records'),
-              _buildStatsRow('Payment Methods', '${numPaymentMethods.value} records'),
+              _buildStatsRow('Expenses', '${state.numExpenses} records'),
+              _buildStatsRow('Categories', '${state.numCategories} records'),
+              _buildStatsRow('Payment Methods', '${state.numPaymentMethods} records'),
               _buildStatsRow('Settings', 'Restored successfully'),
-              _buildStatsRow('User Profile', isProfileAvailable.value ? 'Restored' : 'No cache profile in backup'),
+              _buildStatsRow('User Profile', state.isProfileAvailable ? 'Restored' : 'No cache profile in backup'),
             ],
           ),
           actions: [
             ElevatedButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                Get.offAllNamed('/'); // Navigate to dashboard
+                context.go('/');
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: theme.colorScheme.primary,

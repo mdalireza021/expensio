@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../controllers/backup_controller.dart';
 
-class BackupPage extends GetView<BackupController> {
+class BackupPage extends ConsumerWidget {
   const BackupPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final backupState = ref.watch(backupControllerProvider);
+    final controller = ref.read(backupControllerProvider.notifier);
 
     final backupItems = [
       {'title': 'User Profile', 'desc': 'Personal details, avatar references, occupation, bio'},
@@ -122,87 +125,86 @@ class BackupPage extends GetView<BackupController> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  item['title']!,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                  Text(
+                                    item['title']!,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item['desc']!,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item['desc']!,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 28),
-
-              // Security Info Banner
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1C1917) : const Color(0xFFFFF7ED),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF78350F) : const Color(0xFFFED7AA),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 22),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Warning: Keep Backups Secure',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'The backup file contains unencrypted personal transaction histories and email profiles. Avoid storing backups on public devices.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.orange,
-                            ),
-                          ),
-                        ],
-                      ),
+                const SizedBox(height: 28),
+
+                // Security Info Banner
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1C1917) : const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF78350F) : const Color(0xFFFED7AA),
                     ),
-                  ],
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 22),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Warning: Keep Backups Secure',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.orange,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'The backup file contains unencrypted personal transaction histories and email profiles. Avoid storing backups on public devices.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.orange,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 48),
+                const SizedBox(height: 48),
 
-              // Main backup Action Button
-              Obx(() {
-                final processing = controller.isProcessing.value;
-
-                return ElevatedButton(
-                  onPressed: processing
+                // Main backup Action Button
+                ElevatedButton(
+                  onPressed: backupState.isProcessing
                       ? null
                       : () async {
                           final confirm = await _showConfirmDialog(context);
                           if (confirm) {
-                            await controller.runBackupFlow(context);
+                            if (context.mounted) {
+                              await controller.runBackupFlow(context);
+                            }
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -214,7 +216,7 @@ class BackupPage extends GetView<BackupController> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: processing
+                  child: backupState.isProcessing
                       ? const SizedBox(
                           height: 22,
                           width: 22,
@@ -227,14 +229,13 @@ class BackupPage extends GetView<BackupController> {
                           'Create Backup',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
-                );
-              }),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
   Future<bool> _showConfirmDialog(BuildContext context) async {
     final result = await showDialog<bool>(

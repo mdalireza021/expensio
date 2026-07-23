@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -9,7 +9,7 @@ import '../../domain/entities/budget.dart';
 import '../controllers/budget_controller.dart';
 import '../widgets/budget_form_dialog.dart';
 
-class BudgetListPage extends GetView<BudgetController> {
+class BudgetListPage extends ConsumerWidget {
   const BudgetListPage({super.key});
 
   void _showBudgetDialog(BuildContext context, {Budget? budget}) {
@@ -19,7 +19,7 @@ class BudgetListPage extends GetView<BudgetController> {
     );
   }
 
-  void _confirmDelete(BuildContext context, Budget budget) {
+  void _confirmDelete(BuildContext context, WidgetRef ref, Budget budget) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
@@ -29,7 +29,7 @@ class BudgetListPage extends GetView<BudgetController> {
         content: Text('Are you sure you want to delete the budget for ${DateFormat('MMMM yyyy').format(DateFormat('yyyy-MM').parse(budget.month))}?'),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed: () => Navigator.of(context).pop(),
             child: Text(
               'Cancel',
               style: TextStyle(color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
@@ -37,9 +37,9 @@ class BudgetListPage extends GetView<BudgetController> {
           ),
           TextButton(
             onPressed: () {
-              Get.back();
+              Navigator.of(context).pop();
               if (budget.id != null) {
-                controller.removeBudget(budget.id!);
+                ref.read(budgetControllerProvider.notifier).removeBudget(budget.id!);
               }
             },
             child: const Text('Delete', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
@@ -50,19 +50,25 @@ class BudgetListPage extends GetView<BudgetController> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final budgetState = ref.watch(budgetControllerProvider);
+    final controller = ref.read(budgetControllerProvider.notifier);
+
+    final isLoading = budgetState.isLoading;
+    final budgets = budgetState.budgets;
 
     return Scaffold(
       appBar: const CustomAppBar(title: 'Monthly Budgets'),
       body: SafeArea(
-        child: Obx(() {
-          if (controller.isLoading.value && controller.budgets.isEmpty) {
+        child: () {
+          if (isLoading && budgets.isEmpty) {
             return const LoadingWidget(message: 'Loading budgets...');
           }
 
-          if (controller.budgets.isEmpty) {
+          if (budgets.isEmpty) {
             return EmptyWidget(
               title: 'No Budgets Set',
               description: 'Track your spending limit per month by adding a monthly budget.',
@@ -77,9 +83,9 @@ class BudgetListPage extends GetView<BudgetController> {
             onRefresh: controller.loadBudgets,
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              itemCount: controller.budgets.length,
+              itemCount: budgets.length,
               itemBuilder: (context, index) {
-                final budget = controller.budgets[index];
+                final budget = budgets[index];
                 final spent = controller.getSpentForMonth(budget.month);
                 final limit = budget.amount;
                 final remaining = limit - spent;
@@ -139,7 +145,7 @@ class BudgetListPage extends GetView<BudgetController> {
                                   const SizedBox(width: 12),
                                   IconButton(
                                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                                    onPressed: () => _confirmDelete(context, budget),
+                                    onPressed: () => _confirmDelete(context, ref, budget),
                                     tooltip: 'Delete Budget',
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
@@ -220,7 +226,7 @@ class BudgetListPage extends GetView<BudgetController> {
               },
             ),
           );
-        }),
+        }(),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showBudgetDialog(context),

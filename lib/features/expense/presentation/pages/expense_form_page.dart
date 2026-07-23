@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/app_notification_service.dart';
@@ -8,24 +9,23 @@ import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../category/domain/entities/category.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 import '../../domain/entities/expense.dart';
 import '../../domain/entities/payment_method.dart';
 import '../controllers/expense_controller.dart';
 
-class ExpenseFormPage extends StatefulWidget {
-  const ExpenseFormPage({super.key});
+class ExpenseFormPage extends ConsumerStatefulWidget {
+  final Expense? expense;
+  final bool isEdit;
+
+  const ExpenseFormPage({super.key, this.expense, this.isEdit = false});
 
   @override
-  State<ExpenseFormPage> createState() => _ExpenseFormPageState();
+  ConsumerState<ExpenseFormPage> createState() => _ExpenseFormPageState();
 }
 
-class _ExpenseFormPageState extends State<ExpenseFormPage> {
+class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
   final _formKey = GlobalKey<FormState>();
-  final _controller = Get.find<ExpenseController>();
-  final _categoryController = Get.find<CategoryController>();
-
-  Expense? _editingExpense;
-  bool _isEdit = false;
 
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
@@ -40,41 +40,39 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   @override
   void initState() {
     super.initState();
-    final args = Get.arguments;
-    if (args is Map<String, dynamic>) {
-      if (args['expense'] is Expense) {
-        _editingExpense = args['expense'] as Expense;
-        _isEdit = args['isEdit'] == true;
-        _initFieldsForEdit();
-      }
+    if (widget.expense != null) {
+      _titleController.text = widget.expense!.title;
+      _amountController.text = widget.expense!.amount.toString();
+      _notesController.text = widget.expense!.notes ?? '';
+      _descriptionController.text = widget.expense!.description ?? '';
+      _selectedDate = widget.expense!.expenseDate;
+      _receiptImagePath = widget.expense!.receiptImagePath;
+      _selectedCategory = widget.expense!.category;
+      _selectedPaymentMethod = widget.expense!.paymentMethod;
     } else {
-      // Set defaults if available
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_categoryController.categories.isNotEmpty) {
+        final categories = ref.read(categoryControllerProvider).valueOrNull ?? [];
+        final paymentMethods = ref.read(expenseControllerProvider).paymentMethods;
+        final settings = ref.read(settingsControllerProvider);
+
+        if (categories.isNotEmpty) {
           setState(() {
-            _selectedCategory = _categoryController.categories.first;
+            _selectedCategory = categories.firstWhere(
+              (c) => c.id == settings.defaultCategoryId,
+              orElse: () => categories.first,
+            );
           });
         }
-        if (_controller.paymentMethods.isNotEmpty) {
+        if (paymentMethods.isNotEmpty) {
           setState(() {
-            _selectedPaymentMethod = _controller.paymentMethods.first;
+            _selectedPaymentMethod = paymentMethods.firstWhere(
+              (pm) => pm.id == settings.defaultPaymentMethodId,
+              orElse: () => paymentMethods.first,
+            );
           });
         }
       });
     }
-  }
-
-  void _initFieldsForEdit() {
-    _titleController.text = _editingExpense!.title;
-    _amountController.text = _editingExpense!.amount.toString();
-    _notesController.text = _editingExpense!.notes ?? '';
-    _descriptionController.text = _editingExpense!.description ?? '';
-    _selectedDate = _editingExpense!.expenseDate;
-    _receiptImagePath = _editingExpense!.receiptImagePath;
-
-    // Resolve category and payment method references
-    _selectedCategory = _editingExpense!.category;
-    _selectedPaymentMethod = _editingExpense!.paymentMethod;
   }
 
   @override
@@ -111,7 +109,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     }
   }
 
-  void _submit() {
+  void _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
       AppNotificationService.showWarning(
@@ -151,23 +149,26 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
 
     final now = DateTime.now();
     final expense = Expense(
-      id: _isEdit ? _editingExpense?.id : null,
+      id: widget.isEdit ? widget.expense?.id : null,
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
       amount: amount,
       category: _selectedCategory!,
       paymentMethod: _selectedPaymentMethod!,
       expenseDate: _selectedDate,
-      createdAt: _isEdit ? (_editingExpense?.createdAt ?? now) : now,
+      createdAt: widget.isEdit ? (widget.expense?.createdAt ?? now) : now,
       updatedAt: now,
       notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
       receiptImagePath: _receiptImagePath,
     );
 
-    if (_isEdit) {
-      _controller.updateExpense(expense);
-    } else {
-      _controller.addExpense(expense);
+    final expenseController = ref.read(expenseControllerProvider.notifier);
+    final success = widget.isEdit
+        ? await expenseController.updateExpense(expense)
+        : await expenseController.addExpense(expense);
+
+    if (success && mounted) {
+      context.pop();
     }
   }
 
@@ -175,10 +176,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final expenseState = ref.watch(expenseControllerProvider);
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: _isEdit ? 'Edit Expense' : 'Add Expense',
+        title: widget.isEdit ? 'Edit Expense' : 'Add Expense',
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -454,11 +456,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                 const SizedBox(height: 32),
 
                 // Submit Button
-                Obx(() => PrimaryButton(
-                      text: _isEdit ? 'Update Expense' : 'Save Expense',
-                      isLoading: _controller.isSaving.value,
-                      onPressed: _submit,
-                    )),
+                PrimaryButton(
+                  text: widget.isEdit ? 'Update Expense' : 'Save Expense',
+                  isLoading: expenseState.isSaving,
+                  onPressed: _submit,
+                ),
                 const SizedBox(height: 20),
               ],
             ),
@@ -533,86 +535,94 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    Get.bottomSheet(
-      Container(
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-        ),
-        padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Select Category',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Flexible(
-              child: Obx(() {
-                if (_categoryController.categories.isEmpty) {
-                  return const Text('No categories available.');
-                }
-                return GridView.builder(
-                  shrinkWrap: true,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.85,
-                  ),
-                  itemCount: _categoryController.categories.length,
-                  itemBuilder: (context, idx) {
-                    final cat = _categoryController.categories[idx];
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedCategory = cat;
-                        });
-                        Get.back();
-                      },
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Color(cat.colorValue).withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                              border: _selectedCategory?.id == cat.id
-                                  ? Border.all(color: Color(cat.colorValue), width: 2)
-                                  : null,
-                            ),
-                            child: Icon(
-                              IconData(cat.iconCode, fontFamily: 'MaterialIcons'),
-                              color: Color(cat.colorValue),
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            cat.name,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: _selectedCategory?.id == cat.id ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              }),
-            ),
-          ],
-        ),
-      ),
+    showModalBottomSheet(
+      context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateSheet) {
+            final categoriesState = ref.watch(categoryControllerProvider);
+            final categories = categoriesState.valueOrNull ?? [];
+
+            return Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Select Category',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: categories.isEmpty
+                        ? const Text('No categories available.')
+                        : GridView.builder(
+                            shrinkWrap: true,
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              mainAxisSpacing: 16,
+                              crossAxisSpacing: 12,
+                              childAspectRatio: 0.85,
+                            ),
+                            itemCount: categories.length,
+                            itemBuilder: (context, idx) {
+                              final cat = categories[idx];
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedCategory = cat;
+                                  });
+                                  Navigator.of(context).pop();
+                                },
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Color(cat.colorValue).withValues(alpha: 0.15),
+                                        shape: BoxShape.circle,
+                                        border: _selectedCategory?.id == cat.id
+                                            ? Border.all(color: Color(cat.colorValue), width: 2)
+                                            : null,
+                                      ),
+                                      child: Icon(
+                                        IconData(cat.iconCode, fontFamily: 'MaterialIcons'),
+                                        color: Color(cat.colorValue),
+                                        size: 24,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      cat.name,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        fontWeight: _selectedCategory?.id == cat.id ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -620,91 +630,97 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    Get.bottomSheet(
-      Container(
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-        ),
-        padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Select Payment Method',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Flexible(
-              child: Obx(() {
-                if (_controller.paymentMethods.isEmpty) {
-                  return const Text('No payment methods available.');
-                }
-                return GridView.builder(
-                  shrinkWrap: true,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.1,
-                  ),
-                  itemCount: _controller.paymentMethods.length,
-                  itemBuilder: (context, idx) {
-                    final pm = _controller.paymentMethods[idx];
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedPaymentMethod = pm;
-                        });
-                        Get.back();
-                      },
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Color(pm.colorValue).withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                              border: _selectedPaymentMethod?.id == pm.id
-                                  ? Border.all(color: Color(pm.colorValue), width: 2)
-                                  : null,
-                            ),
-                            child: Icon(
-                              IconData(pm.iconCode, fontFamily: 'MaterialIcons'),
-                              color: Color(pm.colorValue),
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            pm.name,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: _selectedPaymentMethod?.id == pm.id ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              }),
-            ),
-          ],
-        ),
-      ),
+    showModalBottomSheet(
+      context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateSheet) {
+            final paymentMethods = ref.watch(expenseControllerProvider).paymentMethods;
+
+            return Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Select Payment Method',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: paymentMethods.isEmpty
+                        ? const Text('No payment methods available.')
+                        : GridView.builder(
+                            shrinkWrap: true,
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              mainAxisSpacing: 16,
+                              crossAxisSpacing: 12,
+                              childAspectRatio: 1.1,
+                            ),
+                            itemCount: paymentMethods.length,
+                            itemBuilder: (context, idx) {
+                              final pm = paymentMethods[idx];
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedPaymentMethod = pm;
+                                  });
+                                  Navigator.of(context).pop();
+                                },
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Color(pm.colorValue).withValues(alpha: 0.15),
+                                        shape: BoxShape.circle,
+                                        border: _selectedPaymentMethod?.id == pm.id
+                                            ? Border.all(color: Color(pm.colorValue), width: 2)
+                                            : null,
+                                      ),
+                                      child: Icon(
+                                        IconData(pm.iconCode, fontFamily: 'MaterialIcons'),
+                                        color: Color(pm.colorValue),
+                                        size: 24,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      pm.name,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        fontWeight: _selectedPaymentMethod?.id == pm.id ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
   void _simulateReceiptPick() {
-    // Generate a random simulated receipt path
     final receiptNum = 1 + (DateTime.now().millisecond % 3);
     setState(() {
       _receiptImagePath = '/assets/receipts/simulated_receipt_$receiptNum.png';

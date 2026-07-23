@@ -1,77 +1,97 @@
-import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
-import '../../domain/entities/budget.dart';
-import '../../domain/usecases/get_budgets_usecase.dart';
-import '../../domain/usecases/set_budget_usecase.dart';
-import '../../domain/usecases/delete_budget_usecase.dart';
-import '../../../expense/domain/usecases/get_expenses_usecase.dart';
+import '../../../expense/presentation/providers/expense_providers.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
+import '../../domain/entities/budget.dart';
+import '../providers/budget_providers.dart';
 
-class BudgetController extends GetxController {
-  final GetBudgetsUseCase getBudgetsUseCase;
-  final SetBudgetUseCase setBudgetUseCase;
-  final DeleteBudgetUseCase deleteBudgetUseCase;
-  final GetExpensesUseCase getExpensesUseCase;
+part 'budget_controller.g.dart';
 
-  BudgetController({
-    required this.getBudgetsUseCase,
-    required this.setBudgetUseCase,
-    required this.deleteBudgetUseCase,
-    required this.getExpensesUseCase,
+class BudgetState {
+  final List<Budget> budgets;
+  final Map<String, double> monthlySpent;
+  final bool isLoading;
+  final bool isSaving;
+
+  BudgetState({
+    this.budgets = const [],
+    this.monthlySpent = const {},
+    this.isLoading = false,
+    this.isSaving = false,
   });
 
-  final budgets = <Budget>[].obs;
-  final monthlySpent = <String, double>{}.obs;
-  final isLoading = false.obs;
-  final isSaving = false.obs;
+  BudgetState copyWith({
+    List<Budget>? budgets,
+    Map<String, double>? monthlySpent,
+    bool? isLoading,
+    bool? isSaving,
+  }) {
+    return BudgetState(
+      budgets: budgets ?? this.budgets,
+      monthlySpent: monthlySpent ?? this.monthlySpent,
+      isLoading: isLoading ?? this.isLoading,
+      isSaving: isSaving ?? this.isSaving,
+    );
+  }
+}
 
+@riverpod
+class BudgetController extends _$BudgetController {
   @override
-  void onInit() {
-    super.onInit();
-    loadBudgets();
+  BudgetState build() {
+    Future.microtask(() => loadBudgets());
+    return BudgetState(isLoading: true);
   }
 
   Future<void> loadBudgets() async {
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
 
-    // Fetch budgets
-    final budgetResult = await getBudgetsUseCase();
+    final getBudgets = ref.read(getBudgetsUseCaseProvider);
+    final getExpenses = ref.read(getExpensesUseCaseProvider);
+
+    final budgetResult = await getBudgets();
+    List<Budget> budgetList = [];
     budgetResult.fold(
-      (list) => budgets.assignAll(list),
+      (list) => budgetList = list,
       (failure) => AppNotificationService.showError(
         title: 'Error',
         message: 'Failed to load budgets: ${failure.message}',
       ),
     );
 
-    // Fetch all expenses to calculate spent totals per month
-    final expenseResult = await getExpensesUseCase();
+    final expenseResult = await getExpenses();
+    Map<String, double> spentMap = {};
     expenseResult.fold(
       (expenses) {
-        final spentMap = <String, double>{};
         for (var exp in expenses) {
           final monthStr = DateFormat('yyyy-MM').format(exp.expenseDate);
           spentMap[monthStr] = (spentMap[monthStr] ?? 0.0) + exp.amount;
         }
-        monthlySpent.assignAll(spentMap);
       },
       (failure) {},
     );
 
-    isLoading.value = false;
+    state = state.copyWith(
+      budgets: budgetList,
+      monthlySpent: spentMap,
+      isLoading: false,
+    );
   }
 
   Budget? getBudgetForMonth(String monthStr) {
-    return budgets.firstWhereOrNull((b) => b.month == monthStr);
+    for (var b in state.budgets) {
+      if (b.month == monthStr) return b;
+    }
+    return null;
   }
 
   double getSpentForMonth(String monthStr) {
-    return monthlySpent[monthStr] ?? 0.0;
+    return state.monthlySpent[monthStr] ?? 0.0;
   }
 
   Future<void> setBudget(double amount, String monthStr) async {
-    isSaving.value = true;
+    state = state.copyWith(isSaving: true);
     final existing = getBudgetForMonth(monthStr);
     final budget = Budget(
       id: existing?.id,
@@ -79,23 +99,22 @@ class BudgetController extends GetxController {
       month: monthStr,
     );
 
-    final result = await setBudgetUseCase(budget);
+    final result = await ref.read(setBudgetUseCaseProvider)(budget);
     result.fold(
       (id) async {
-        isSaving.value = false;
+        state = state.copyWith(isSaving: false);
         await loadBudgets();
-        // Trigger dashboard reload if active
-        if (Get.isRegistered<ExpenseController>()) {
-          Get.find<ExpenseController>().loadExpenses();
-        }
-        Get.back();
+        
+        // Refresh Expense list updates
+        ref.read(expenseControllerProvider.notifier).loadExpenses();
+
         AppNotificationService.showSuccess(
           title: 'Success',
           message: 'Budget set successfully for $monthStr',
         );
       },
       (failure) {
-        isSaving.value = false;
+        state = state.copyWith(isSaving: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to set budget: ${failure.message}',
@@ -105,21 +124,19 @@ class BudgetController extends GetxController {
   }
 
   Future<void> removeBudget(int id) async {
-    isLoading.value = true;
-    final result = await deleteBudgetUseCase(id);
+    state = state.copyWith(isLoading: true);
+    final result = await ref.read(deleteBudgetUseCaseProvider)(id);
     result.fold(
       (success) async {
         await loadBudgets();
-        if (Get.isRegistered<ExpenseController>()) {
-          Get.find<ExpenseController>().loadExpenses();
-        }
+        ref.read(expenseControllerProvider.notifier).loadExpenses();
         AppNotificationService.showSuccess(
           title: 'Success',
           message: 'Budget deleted successfully',
         );
       },
       (failure) {
-        isLoading.value = false;
+        state = state.copyWith(isLoading: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to delete budget: ${failure.message}',

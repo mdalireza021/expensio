@@ -1,69 +1,51 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'core/routes/app_routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'core/providers/core_providers.dart';
+import 'core/routes/router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/settings/presentation/controllers/settings_controller.dart';
-import 'features/category/presentation/bindings/category_binding.dart';
-import 'features/expense/presentation/bindings/expense_binding.dart';
-import 'features/budget/presentation/bindings/budget_binding.dart';
-import 'features/auth/presentation/bindings/auth_binding.dart';
-import 'features/settings/presentation/bindings/profile_binding.dart';
 
 void main() async {
   // Ensure Flutter engine is initialized
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase safely (in case config files aren't added yet)
+  // Initialize Firebase safely
   try {
     await Firebase.initializeApp();
   } catch (e) {
     debugPrint('Firebase initialization failed: $e. Make sure google-services.json / GoogleService-Info.plist are configured.');
   }
 
-  // Initialize SettingsController and wait for preferences loading
-  final settingsController = Get.put(SettingsController());
-  await settingsController.initPreferences();
+  // Pre-initialize SharedPreferences
+  final sharedPrefs = await SharedPreferences.getInstance();
 
-  runApp(const ExpensioApp());
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(sharedPrefs),
+      ],
+      child: const ExpensioApp(),
+    ),
+  );
 }
 
-class ExpensioApp extends StatelessWidget {
+class ExpensioApp extends ConsumerWidget {
   const ExpensioApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final settingsController = Get.find<SettingsController>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsControllerProvider);
+    final router = ref.watch(routerProvider);
 
-    return Obx(() {
-      // Rebuild the GetMaterialApp when initialization completes
-      if (!settingsController.isInitialized.value) {
-        return const MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
-          ),
-        );
-      }
-
-      return GetMaterialApp(
-        title: 'Expensio',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: settingsController.isDarkMode.value ? ThemeMode.dark : ThemeMode.light,
-        initialRoute: AppRoutes.splash, // Redirect initial traffic to the SplashPage
-        getPages: AppRoutes.routes,
-        // Make sure Auth, Category, Expense, & Budget bindings are active globally
-        initialBinding: BindingsBuilder(() {
-          AuthBinding().dependencies();
-          ProfileBinding().dependencies();
-          CategoryBinding().dependencies();
-          ExpenseBinding().dependencies();
-          BudgetBinding().dependencies();
-        }),
-      );
-    });
+    return MaterialApp.router(
+      title: 'Expensio',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      routerConfig: router,
+    );
   }
 }

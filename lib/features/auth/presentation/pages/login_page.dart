@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../controllers/auth_controller.dart';
 
-class LoginPage extends GetView<AuthController> {
+class LoginPage extends ConsumerWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final formKey = GlobalKey<FormState>();
+
+    final authState = ref.watch(authControllerProvider);
+    final controller = ref.read(authControllerProvider.notifier);
 
     return Scaffold(
       body: Container(
@@ -139,65 +142,63 @@ class LoginPage extends GetView<AuthController> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Obx(() {
-                          return TextFormField(
-                            controller: controller.passwordController,
-                            obscureText: !controller.isPasswordVisible.value,
-                            textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            style: const TextStyle(fontSize: 15),
-                            decoration: InputDecoration(
-                              hintText: 'Enter your password',
-                              prefixIcon: const Icon(Icons.lock_outlined, size: 20),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  controller.isPasswordVisible.value
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 20,
-                                ),
-                                onPressed: () => controller.isPasswordVisible.toggle(),
+                        TextFormField(
+                          controller: controller.passwordController,
+                          obscureText: !authState.isPasswordVisible,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          style: const TextStyle(fontSize: 15),
+                          decoration: InputDecoration(
+                            hintText: 'Enter your password',
+                            prefixIcon: const Icon(Icons.lock_outlined, size: 20),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                authState.isPasswordVisible
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: 20,
                               ),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                              filled: true,
-                              fillColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(
-                                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(
-                                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                                ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(
-                                  color: theme.colorScheme.primary,
-                                  width: 2,
-                                ),
+                              onPressed: () => controller.togglePasswordVisibility(),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            filled: true,
+                            fillColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: isDark ? AppColors.borderDark : AppColors.borderLight,
                               ),
                             ),
-                            validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
-                                    return 'Password is required';
-                              }
-                              if (val.trim().length < 8) {
-                                return 'Password must be at least 8 characters';
-                              }
-                              return null;
-                            },
-                            onFieldSubmitted: (_) {
-                              if (formKey.currentState!.validate() && !controller.isLoading.value) {
-                                TextInput.finishAutofillContext();
-                                controller.login();
-                              }
-                            },
-                          );
-                        }),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: theme.colorScheme.primary,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return 'Password is required';
+                            }
+                            if (val.trim().length < 8) {
+                              return 'Password must be at least 8 characters';
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) {
+                            if (formKey.currentState!.validate() && !authState.isLoading) {
+                              TextInput.finishAutofillContext();
+                              controller.login();
+                            }
+                          },
+                        ),
                         const SizedBox(height: 16),
 
                         // Remember Me & Forgot Password Row
@@ -207,19 +208,17 @@ class LoginPage extends GetView<AuthController> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Obx(() {
-                                  return SizedBox(
-                                    height: 24,
-                                    width: 24,
-                                    child: Checkbox(
-                                      value: controller.rememberMe.value,
-                                      onChanged: (val) => controller.rememberMe.value = val ?? false,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
+                                SizedBox(
+                                  height: 24,
+                                  width: 24,
+                                  child: Checkbox(
+                                    value: authState.rememberMe,
+                                    onChanged: (val) => controller.toggleRememberMe(val ?? false),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(4),
                                     ),
-                                  );
-                                }),
+                                  ),
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   'Remember Me',
@@ -233,15 +232,16 @@ class LoginPage extends GetView<AuthController> {
                             ),
                             TextButton(
                               onPressed: () {
-                                Get.dialog(
-                                  AlertDialog(
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
                                     title: const Text('Forgot Password'),
                                     content: const Text(
                                       'This feature is currently UI-only. Please contact administrator to reset password.',
                                     ),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Get.back(),
+                                        onPressed: () => Navigator.of(context).pop(),
                                         child: const Text('OK'),
                                       )
                                     ],
@@ -266,46 +266,42 @@ class LoginPage extends GetView<AuthController> {
                         const SizedBox(height: 32),
 
                         // Login Action Button
-                        Obx(() {
-                          final loading = controller.isLoading.value;
-
-                          return ElevatedButton(
-                            onPressed: loading
-                                ? null
-                                : () {
-                                    if (formKey.currentState!.validate()) {
-                                      TextInput.finishAutofillContext();
-                                      controller.login();
-                                    }
-                                  },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.colorScheme.primary,
-                              foregroundColor: Colors.white,
-                              disabledBackgroundColor: theme.colorScheme.primary.withValues(alpha: 0.5),
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
+                        ElevatedButton(
+                          onPressed: authState.isLoading
+                              ? null
+                              : () {
+                                  if (formKey.currentState!.validate()) {
+                                    TextInput.finishAutofillContext();
+                                    controller.login();
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: theme.colorScheme.primary,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: theme.colorScheme.primary.withValues(alpha: 0.5),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            child: loading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Login',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                            elevation: 0,
+                          ),
+                          child: authState.isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                                   ),
-                          );
-                        }),
+                                )
+                              : const Text(
+                                  'Login',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
                       ],
                     ),
                   ),
