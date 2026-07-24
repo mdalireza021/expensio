@@ -13,7 +13,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../features/notification/domain/entities/notification_item.dart';
 import '../../features/notification/domain/entities/notification_type.dart';
 import '../../features/notification/presentation/controllers/notification_controller.dart';
-import '../../features/notification/presentation/providers/notification_providers.dart';
+import '../../features/notification/providers/notification_providers.dart';
 import '../routes/router.dart';
 import 'notification_router.dart';
 

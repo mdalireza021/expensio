@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
+import '../../../../core/widgets/loading_dialog.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../controllers/settings_controller.dart';
@@ -359,8 +360,50 @@ class SettingsPage extends ConsumerWidget {
                         style: TextStyle(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                       ),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                      onTap: () {
-                        ref.read(backupControllerProvider.notifier).pickAndValidateBackupFile(context);
+                      onTap: () async {
+                        ValueNotifier<String>? currentDialogNotifier;
+                        await ref.read(backupControllerProvider.notifier).pickAndValidateBackupFile(
+                          onProgress: (message) {
+                            if (currentDialogNotifier == null) {
+                              currentDialogNotifier = LoadingDialog.show(context, initialMessage: message);
+                            } else {
+                              currentDialogNotifier!.value = message;
+                            }
+                          },
+                          onError: (title, message) {
+                            if (currentDialogNotifier != null) {
+                              LoadingDialog.hide(context);
+                            }
+                            showDialog(
+                              context: context,
+                              builder: (context) {
+                                return AlertDialog(
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                  title: Row(
+                                    children: [
+                                      const Icon(Icons.error_outline_rounded, color: Colors.red, size: 28),
+                                      const SizedBox(width: 10),
+                                      Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                  content: Text(message),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(context).pop(),
+                                      child: const Text('OK'),
+                                    ),
+                                  ],
+                                );
+                              },
+                            );
+                          },
+                          onSuccess: () {
+                            if (currentDialogNotifier != null) {
+                              LoadingDialog.hide(context);
+                            }
+                            context.push('/restore');
+                          },
+                        );
                       },
                     ),
                   ],

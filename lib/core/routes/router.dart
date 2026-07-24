@@ -15,7 +15,7 @@ import '../../features/backup/presentation/pages/backup_page.dart';
 import '../../features/backup/presentation/pages/restore_page.dart';
 import '../../features/notification/presentation/pages/notification_center_page.dart';
 import '../../features/expense/domain/entities/expense.dart';
-import '../../features/auth/presentation/providers/auth_providers.dart';
+import '../../features/auth/providers/auth_providers.dart';
 
 part 'router.g.dart';
 

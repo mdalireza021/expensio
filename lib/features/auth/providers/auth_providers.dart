@@ -1,4 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../data/datasource/auth_remote_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/app_user.dart';
@@ -18,7 +19,8 @@ Stream<AppUser?> appAuthState(AppAuthStateRef ref) {
 
 @riverpod
 AuthRemoteDataSource authRemoteDataSource(AuthRemoteDataSourceRef ref) {
-  return AuthRemoteDataSourceImpl();
+  final firebaseAuth = ref.watch(firebaseAuthProvider);
+  return AuthRemoteDataSourceImpl(firebaseAuth: firebaseAuth);
 }
 
 @riverpod

@@ -1,5 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import '../../../../core/providers/core_providers.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../data/datasource/expense_local_datasource.dart';
 import '../../data/repositories/expense_repository_impl.dart';
 import '../../domain/repositories/expense_repository.dart';

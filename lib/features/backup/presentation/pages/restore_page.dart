@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
+import '../../../../core/widgets/loading_dialog.dart';
 import '../controllers/backup_controller.dart';
 
 class RestorePage extends ConsumerWidget {
@@ -314,9 +316,25 @@ class RestorePage extends ConsumerWidget {
                       onPressed: () async {
                         final confirm = await _showConfirmDialog(context, isReplace);
                         if (confirm) {
-                          if (context.mounted) {
-                            await controller.executeRestoreFlow(context);
-                          }
+                          if (!context.mounted) return;
+                          final loadingNotifier = LoadingDialog.show(context, initialMessage: 'Preparing restore...');
+                          await controller.executeRestoreFlow(
+                            onProgress: (message) {
+                              loadingNotifier.value = message;
+                            },
+                            onError: (title, message) {
+                              LoadingDialog.hide(context);
+                              AppNotificationService.showError(title: title, message: message);
+                            },
+                            onSuccess: () {
+                              LoadingDialog.hide(context);
+                              AppNotificationService.showSuccess(
+                                title: 'Restore Complete',
+                                message: 'Database and settings restored successfully.',
+                              );
+                              context.pop();
+                            },
+                          );
                         }
                       },
                       style: ElevatedButton.styleFrom(

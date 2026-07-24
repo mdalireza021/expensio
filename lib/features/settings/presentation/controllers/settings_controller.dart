@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../../../core/providers/core_providers.dart';
+import '../../providers/settings_providers.dart';
+import '../../domain/repositories/settings_repository.dart';
 
 part 'settings_controller.g.dart';
 
@@ -44,16 +44,16 @@ class SettingsState {
 
 @riverpod
 class SettingsController extends _$SettingsController {
-  late final SharedPreferences _prefs;
+  late final SettingsRepository _settingsRepository;
 
   @override
   SettingsState build() {
-    _prefs = ref.watch(sharedPreferencesProvider);
-    final isDark = _prefs.getBool('is_dark_mode') ?? false;
-    final currency = _prefs.getString('currency') ?? '৳';
-    final firstDay = _prefs.getString('first_day_of_week') ?? 'Monday';
-    final defaultPmId = _prefs.getInt('default_payment_method_id');
-    final defaultCatId = _prefs.getInt('default_category_id');
+    _settingsRepository = ref.watch(settingsRepositoryProvider);
+    final isDark = _settingsRepository.isDarkMode();
+    final currency = _settingsRepository.getCurrencySymbol();
+    final firstDay = _settingsRepository.getFirstDayOfWeek();
+    final defaultPmId = _settingsRepository.getDefaultPaymentMethodId();
+    final defaultCatId = _settingsRepository.getDefaultCategoryId();
 
     return SettingsState(
       isInitialized: true,
@@ -66,11 +66,11 @@ class SettingsController extends _$SettingsController {
   }
 
   Future<void> initPreferences() async {
-    final isDark = _prefs.getBool('is_dark_mode') ?? false;
-    final currency = _prefs.getString('currency') ?? '৳';
-    final firstDay = _prefs.getString('first_day_of_week') ?? 'Monday';
-    final defaultPmId = _prefs.getInt('default_payment_method_id');
-    final defaultCatId = _prefs.getInt('default_category_id');
+    final isDark = _settingsRepository.isDarkMode();
+    final currency = _settingsRepository.getCurrencySymbol();
+    final firstDay = _settingsRepository.getFirstDayOfWeek();
+    final defaultPmId = _settingsRepository.getDefaultPaymentMethodId();
+    final defaultCatId = _settingsRepository.getDefaultCategoryId();
 
     state = SettingsState(
       isInitialized: true,
@@ -83,36 +83,34 @@ class SettingsController extends _$SettingsController {
   }
 
   Future<void> toggleDarkMode(bool val) async {
-    await _prefs.setBool('is_dark_mode', val);
+    await _settingsRepository.setDarkMode(val);
     state = state.copyWith(isDarkMode: val);
   }
 
   Future<void> setCurrency(String currency) async {
-    await _prefs.setString('currency', currency);
+    await _settingsRepository.setCurrencySymbol(currency);
     state = state.copyWith(currencySymbol: currency);
   }
 
   Future<void> setFirstDayOfWeek(String day) async {
-    await _prefs.setString('first_day_of_week', day);
+    await _settingsRepository.setFirstDayOfWeek(day);
     state = state.copyWith(firstDayOfWeek: day);
   }
 
   Future<void> setDefaultPaymentMethod(int? pmId) async {
+    await _settingsRepository.setDefaultPaymentMethodId(pmId);
     if (pmId != null) {
-      await _prefs.setInt('default_payment_method_id', pmId);
       state = state.copyWith(defaultPaymentMethodId: pmId, clearDefaultPaymentMethod: false);
     } else {
-      await _prefs.remove('default_payment_method_id');
       state = state.copyWith(clearDefaultPaymentMethod: true);
     }
   }
 
   Future<void> setDefaultCategory(int? catId) async {
+    await _settingsRepository.setDefaultCategoryId(catId);
     if (catId != null) {
-      await _prefs.setInt('default_category_id', catId);
       state = state.copyWith(defaultCategoryId: catId, clearDefaultCategory: false);
     } else {
-      await _prefs.remove('default_category_id');
       state = state.copyWith(clearDefaultCategory: true);
     }
   }

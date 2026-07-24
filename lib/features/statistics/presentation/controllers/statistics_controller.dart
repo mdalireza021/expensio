@@ -2,12 +2,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../../category/domain/entities/category.dart';
 import '../../../expense/domain/entities/expense.dart';
-import '../../../expense/presentation/providers/expense_providers.dart';
+import '../../../expense/providers/expense_providers.dart';
 
 part 'statistics_controller.g.dart';
 
 class StatisticsState {
-  final bool isLoading;
   final List<Expense> monthlyExpenses;
   final double totalSpent;
   final double averageDaily;
@@ -15,7 +14,6 @@ class StatisticsState {
   final List<double> weeklyDayTotals;
 
   StatisticsState({
-    this.isLoading = false,
     this.monthlyExpenses = const [],
     this.totalSpent = 0.0,
     this.averageDaily = 0.0,
@@ -24,7 +22,6 @@ class StatisticsState {
   });
 
   StatisticsState copyWith({
-    bool? isLoading,
     List<Expense>? monthlyExpenses,
     double? totalSpent,
     double? averageDaily,
@@ -32,7 +29,6 @@ class StatisticsState {
     List<double>? weeklyDayTotals,
   }) {
     return StatisticsState(
-      isLoading: isLoading ?? this.isLoading,
       monthlyExpenses: monthlyExpenses ?? this.monthlyExpenses,
       totalSpent: totalSpent ?? this.totalSpent,
       averageDaily: averageDaily ?? this.averageDaily,
@@ -45,14 +41,11 @@ class StatisticsState {
 @riverpod
 class StatisticsController extends _$StatisticsController {
   @override
-  StatisticsState build() {
-    Future.microtask(() => loadStatistics());
-    return StatisticsState(isLoading: true);
+  FutureOr<StatisticsState> build() async {
+    return await _fetchState();
   }
 
-  Future<void> loadStatistics() async {
-    state = state.copyWith(isLoading: true);
-
+  Future<StatisticsState> _fetchState() async {
     final now = DateTime.now();
     final startOfMonth = DateTime(now.year, now.month, 1);
     final endOfMonth = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
@@ -62,25 +55,26 @@ class StatisticsController extends _$StatisticsController {
       endDate: endOfMonth,
     );
 
-    result.fold(
+    return result.fold(
       (expenses) {
-        state = state.copyWith(
-          monthlyExpenses: expenses,
-          isLoading: false,
-        );
-        _calculateStats(expenses, now);
+        return _calculateStats(expenses, now);
       },
       (failure) {
-        state = state.copyWith(isLoading: false);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to load statistics: ${failure.message}',
         );
+        throw Exception(failure.message);
       },
     );
   }
 
-  void _calculateStats(List<Expense> expenses, DateTime now) {
+  Future<void> loadStatistics() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => _fetchState());
+  }
+
+  StatisticsState _calculateStats(List<Expense> expenses, DateTime now) {
     double total = 0.0;
     final Map<Category, double> catSums = {};
     final List<double> daySums = List.filled(7, 0.0);
@@ -122,7 +116,8 @@ class StatisticsController extends _$StatisticsController {
       catSums.entries.toList()..sort((e1, e2) => e2.value.compareTo(e1.value)),
     );
 
-    state = state.copyWith(
+    return StatisticsState(
+      monthlyExpenses: expenses,
       totalSpent: total,
       averageDaily: avg,
       categoryTotals: sortedCatSums,

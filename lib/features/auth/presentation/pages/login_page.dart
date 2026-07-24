@@ -4,14 +4,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../controllers/auth_controller.dart';
 
-class LoginPage extends ConsumerWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends ConsumerState<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailController;
+  late final TextEditingController _passwordController;
+
+  @override
+  void initState() {
+    super.initState();
+    final authState = ref.read(authControllerProvider);
+    _emailController = TextEditingController(text: authState.rememberedEmail);
+    _passwordController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final formKey = GlobalKey<FormState>();
 
     final authState = ref.watch(authControllerProvider);
     final controller = ref.read(authControllerProvider.notifier);
@@ -37,7 +60,7 @@ class LoginPage extends ConsumerWidget {
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: AutofillGroup(
                   child: Form(
-                    key: formKey,
+                    key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -88,7 +111,7 @@ class LoginPage extends ConsumerWidget {
                         ),
                         const SizedBox(height: 8),
                         TextFormField(
-                          controller: controller.emailController,
+                          controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.email],
@@ -143,7 +166,7 @@ class LoginPage extends ConsumerWidget {
                         ),
                         const SizedBox(height: 8),
                         TextFormField(
-                          controller: controller.passwordController,
+                          controller: _passwordController,
                           obscureText: !authState.isPasswordVisible,
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.password],
@@ -193,9 +216,12 @@ class LoginPage extends ConsumerWidget {
                             return null;
                           },
                           onFieldSubmitted: (_) {
-                            if (formKey.currentState!.validate() && !authState.isLoading) {
+                            if (_formKey.currentState!.validate() && !authState.isLoading) {
                               TextInput.finishAutofillContext();
-                              controller.login();
+                              controller.login(
+                                email: _emailController.text,
+                                password: _passwordController.text,
+                              );
                             }
                           },
                         ),
@@ -270,9 +296,12 @@ class LoginPage extends ConsumerWidget {
                           onPressed: authState.isLoading
                               ? null
                               : () {
-                                  if (formKey.currentState!.validate()) {
+                                  if (_formKey.currentState!.validate()) {
                                     TextInput.finishAutofillContext();
-                                    controller.login();
+                                    controller.login(
+                                      email: _emailController.text,
+                                      password: _passwordController.text,
+                                    );
                                   }
                                 },
                           style: ElevatedButton.styleFrom(

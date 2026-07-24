@@ -1,6 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import '../../../../core/database/database_helper.dart';
-import '../../../../core/providers/core_providers.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../data/datasource/notification_local_datasource.dart';
 import '../../data/repositories/notification_repository_impl.dart';
 import '../../domain/repositories/notification_repository.dart';
@@ -14,7 +13,7 @@ part 'notification_providers.g.dart';
 
 @riverpod
 NotificationLocalDataSource notificationLocalDataSource(NotificationLocalDataSourceRef ref) {
-  final dbHelper = DatabaseHelper.instance;
+  final dbHelper = ref.watch(databaseHelperProvider);
   final sharedPrefs = ref.watch(sharedPreferencesProvider);
   return NotificationLocalDataSourceImpl(
     dbHelper: dbHelper,

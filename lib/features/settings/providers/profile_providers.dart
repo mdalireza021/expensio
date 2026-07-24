@@ -1,17 +1,17 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import '../../../../core/providers/core_providers.dart';
-import '../../../../core/services/image_processor.dart';
-import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../data/datasource/profile_local_datasource.dart';
-import '../../data/repositories/profile_repository_impl.dart';
-import '../../domain/repositories/profile_repository.dart';
-import '../../domain/usecases/get_profile_usecase.dart';
-import '../../domain/usecases/save_profile_usecase.dart';
-import '../../domain/usecases/update_profile_usecase.dart';
-import '../../domain/usecases/delete_profile_usecase.dart';
-import '../../domain/usecases/reset_profile_usecase.dart';
-import '../../domain/usecases/update_avatar_usecase.dart';
-import '../../domain/usecases/remove_avatar_usecase.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/services/image_processor.dart';
+import '../../auth/providers/auth_providers.dart';
+import '../data/datasource/profile_local_datasource.dart';
+import '../data/repositories/profile_repository_impl.dart';
+import '../domain/repositories/profile_repository.dart';
+import '../domain/usecases/get_profile_usecase.dart';
+import '../domain/usecases/save_profile_usecase.dart';
+import '../domain/usecases/update_profile_usecase.dart';
+import '../domain/usecases/delete_profile_usecase.dart';
+import '../domain/usecases/reset_profile_usecase.dart';
+import '../domain/usecases/update_avatar_usecase.dart';
+import '../domain/usecases/remove_avatar_usecase.dart';
 
 part 'profile_providers.g.dart';
 

@@ -9,17 +9,21 @@ import '../../../../core/database/database_helper.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/utils/result.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
+import '../../../settings/domain/repositories/settings_repository.dart';
 import '../../domain/repositories/backup_repository.dart';
 
 class LocalBackupRepository implements BackupRepository {
   final DatabaseHelper _dbHelper;
   final AuthRepository _authRepository;
+  final SettingsRepository _settingsRepository;
 
   LocalBackupRepository({
     required AuthRepository authRepository,
-    DatabaseHelper? dbHelper,
-  })  : _dbHelper = dbHelper ?? DatabaseHelper.instance,
-        _authRepository = authRepository;
+    required SettingsRepository settingsRepository,
+    required DatabaseHelper dbHelper,
+  })  : _dbHelper = dbHelper,
+        _authRepository = authRepository,
+        _settingsRepository = settingsRepository;
 
   @override
   Future<Result<String, Failure>> generateBackupJson() async {
@@ -39,14 +43,13 @@ class LocalBackupRepository implements BackupRepository {
       final List<Map<String, dynamic>> budgetsData = await db.query('budgets');
       final List<Map<String, dynamic>> paymentMethodsData = await db.query('payment_methods');
 
-      // 2. Fetch SharedPreferences settings
-      final prefs = await SharedPreferences.getInstance();
+      // 2. Fetch Settings
       final Map<String, dynamic> settingsData = {
-        'is_dark_mode': prefs.getBool('is_dark_mode') ?? false,
-        'currency': prefs.getString('currency') ?? '৳',
-        'first_day_of_week': prefs.getString('first_day_of_week') ?? 'Monday',
-        'default_payment_method_id': prefs.getInt('default_payment_method_id'),
-        'default_category_id': prefs.getInt('default_category_id'),
+        'is_dark_mode': _settingsRepository.isDarkMode(),
+        'currency': _settingsRepository.getCurrencySymbol(),
+        'first_day_of_week': _settingsRepository.getFirstDayOfWeek(),
+        'default_payment_method_id': _settingsRepository.getDefaultPaymentMethodId(),
+        'default_category_id': _settingsRepository.getDefaultCategoryId(),
       };
 
       // 3. Assemble JSON Payload
@@ -356,22 +359,20 @@ class LocalBackupRepository implements BackupRepository {
   @override
   Future<Result<void, Failure>> restoreSettings(Map<String, dynamic> settingsData) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-
       if (settingsData.containsKey('is_dark_mode')) {
-        await prefs.setBool('is_dark_mode', settingsData['is_dark_mode'] as bool);
+        await _settingsRepository.setDarkMode(settingsData['is_dark_mode'] as bool);
       }
       if (settingsData.containsKey('currency')) {
-        await prefs.setString('currency', settingsData['currency'] as String);
+        await _settingsRepository.setCurrencySymbol(settingsData['currency'] as String);
       }
       if (settingsData.containsKey('first_day_of_week')) {
-        await prefs.setString('first_day_of_week', settingsData['first_day_of_week'] as String);
+        await _settingsRepository.setFirstDayOfWeek(settingsData['first_day_of_week'] as String);
       }
-      if (settingsData.containsKey('default_payment_method_id') && settingsData['default_payment_method_id'] != null) {
-        await prefs.setInt('default_payment_method_id', settingsData['default_payment_method_id'] as int);
+      if (settingsData.containsKey('default_payment_method_id')) {
+        await _settingsRepository.setDefaultPaymentMethodId(settingsData['default_payment_method_id'] as int?);
       }
-      if (settingsData.containsKey('default_category_id') && settingsData['default_category_id'] != null) {
-        await prefs.setInt('default_category_id', settingsData['default_category_id'] as int);
+      if (settingsData.containsKey('default_category_id')) {
+        await _settingsRepository.setDefaultCategoryId(settingsData['default_category_id'] as int?);
       }
 
       return const Success(null);

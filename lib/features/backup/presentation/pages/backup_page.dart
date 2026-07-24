@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
+import '../../../../core/widgets/loading_dialog.dart';
 import '../controllers/backup_controller.dart';
 
 class BackupPage extends ConsumerWidget {
@@ -202,9 +205,34 @@ class BackupPage extends ConsumerWidget {
                       : () async {
                           final confirm = await _showConfirmDialog(context);
                           if (confirm) {
-                            if (context.mounted) {
-                              await controller.runBackupFlow(context);
-                            }
+                            if (!context.mounted) return;
+                            final loadingNotifier = LoadingDialog.show(context, initialMessage: 'Preparing data...');
+                            await controller.runBackupFlow(
+                              onProgress: (message) {
+                                loadingNotifier.value = message;
+                              },
+                              onDirectoryPickerRequired: () async {
+                                LoadingDialog.hide(context);
+                                final dir = await FilePicker.platform.getDirectoryPath();
+                                if (dir != null && context.mounted) {
+                                  LoadingDialog.show(context, initialMessage: 'Saving backup file...');
+                                }
+                                return dir;
+                              },
+                              onSuccess: (filePath) {
+                                LoadingDialog.hide(context);
+                                if (context.mounted) {
+                                  _showSuccessDialog(context, filePath);
+                                }
+                              },
+                              onFailure: (errorMessage) {
+                                LoadingDialog.hide(context);
+                                AppNotificationService.showError(
+                                  title: 'Backup Failed',
+                                  message: errorMessage,
+                                );
+                              },
+                            );
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -271,4 +299,71 @@ class BackupPage extends ConsumerWidget {
     );
     return result ?? false;
   }
+
+  void _showSuccessDialog(BuildContext context, String filePath) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: Colors.green, size: 28),
+              const SizedBox(width: 10),
+              Text(
+                'Backup Successful',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'All local databases and app settings have been exported.',
+                style: TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'File Location:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+                ),
+                child: SelectableText(
+                  filePath,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    color: isDark ? Colors.greenAccent : Colors.green[800],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
+

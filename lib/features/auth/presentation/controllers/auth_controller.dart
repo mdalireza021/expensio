@@ -1,12 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/app_notification_service.dart';
-import '../../../settings/presentation/providers/profile_providers.dart';
 import '../../../settings/domain/entities/profile.dart';
+import '../../../settings/domain/repositories/settings_repository.dart';
+import '../../../settings/providers/profile_providers.dart';
+import '../../../settings/providers/settings_providers.dart';
 import '../../domain/entities/app_user.dart';
-import '../providers/auth_providers.dart';
+import '../../providers/auth_providers.dart';
 
 part 'auth_controller.g.dart';
 
@@ -14,12 +13,14 @@ class AuthControllerState {
   final bool isLoading;
   final bool isPasswordVisible;
   final bool rememberMe;
+  final String rememberedEmail;
   final AppUser? user;
 
   AuthControllerState({
     this.isLoading = false,
     this.isPasswordVisible = false,
     this.rememberMe = false,
+    this.rememberedEmail = '',
     this.user,
   });
 
@@ -27,12 +28,14 @@ class AuthControllerState {
     bool? isLoading,
     bool? isPasswordVisible,
     bool? rememberMe,
+    String? rememberedEmail,
     AppUser? user,
   }) {
     return AuthControllerState(
       isLoading: isLoading ?? this.isLoading,
       isPasswordVisible: isPasswordVisible ?? this.isPasswordVisible,
       rememberMe: rememberMe ?? this.rememberMe,
+      rememberedEmail: rememberedEmail ?? this.rememberedEmail,
       user: user ?? this.user,
     );
   }
@@ -40,26 +43,22 @@ class AuthControllerState {
 
 @riverpod
 class AuthController extends _$AuthController {
-  late final SharedPreferences _prefs;
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
   bool _isDisposed = false;
 
   @override
   AuthControllerState build() {
-    _prefs = ref.watch(sharedPreferencesProvider);
-    final remember = _prefs.getBool('auth_remember_me') ?? false;
-    if (remember) {
-      emailController.text = _prefs.getString('auth_remembered_email') ?? '';
-    }
+    final settingsRepo = ref.watch(settingsRepositoryProvider);
+    final remember = settingsRepo.isRememberMe();
+    final email = remember ? settingsRepo.getRememberedEmail() : '';
 
     ref.onDispose(() {
       _isDisposed = true;
-      emailController.dispose();
-      passwordController.dispose();
     });
 
-    return AuthControllerState(rememberMe: remember);
+    return AuthControllerState(
+      rememberMe: remember,
+      rememberedEmail: email,
+    );
   }
 
   void togglePasswordVisibility() {
@@ -97,16 +96,14 @@ class AuthController extends _$AuthController {
           email: user.email,
           createdAt: now,
           updatedAt: now,
+          currency: '৳',
         );
         await saveProfile(newProfile);
       },
     );
   }
 
-  Future<void> login() async {
-    final email = emailController.text.trim();
-    final password = passwordController.text.trim();
-
+  Future<void> login({required String email, required String password}) async {
     if (email.isEmpty || password.isEmpty) {
       AppNotificationService.showWarning(
         title: 'Input Required',
@@ -122,14 +119,15 @@ class AuthController extends _$AuthController {
 
     result.fold(
       (user) async {
+        final settingsRepo = ref.read(settingsRepositoryProvider);
         if (!_isDisposed && state.rememberMe) {
-          await _prefs.setBool('auth_remember_me', true);
-          await _prefs.setString('auth_remembered_email', email);
+          await settingsRepo.setRememberMe(true);
+          await settingsRepo.setRememberedEmail(email);
         } else if (!_isDisposed) {
-          await _prefs.setBool('auth_remember_me', false);
-          await _prefs.remove('auth_remembered_email');
+          await settingsRepo.setRememberMe(false);
+          await settingsRepo.removeRememberedEmail();
         }
-        
+
         await _ensureProfileInitialized(user);
 
         AppNotificationService.showSuccess(
@@ -158,12 +156,6 @@ class AuthController extends _$AuthController {
 
     result.fold(
       (success) {
-        if (!_isDisposed) {
-          if (!state.rememberMe) {
-            emailController.clear();
-          }
-          passwordController.clear();
-        }
         AppNotificationService.showInfo(
           title: 'Logged Out',
           message: 'You have been signed out.',

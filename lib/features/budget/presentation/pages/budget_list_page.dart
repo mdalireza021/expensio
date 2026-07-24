@@ -58,7 +58,7 @@ class BudgetListPage extends ConsumerWidget {
     final controller = ref.read(budgetControllerProvider.notifier);
 
     final isLoading = budgetState.isLoading;
-    final budgets = budgetState.budgets;
+    final budgets = budgetState.valueOrNull?.budgets ?? const [];
 
     return Scaffold(
       appBar: const CustomAppBar(title: 'Monthly Budgets'),

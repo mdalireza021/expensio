@@ -1,36 +1,32 @@
 import 'package:intl/intl.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
-import '../../../expense/presentation/providers/expense_providers.dart';
+import '../../../expense/providers/expense_providers.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../../domain/entities/budget.dart';
-import '../providers/budget_providers.dart';
+import '../../providers/budget_providers.dart';
 
 part 'budget_controller.g.dart';
 
 class BudgetState {
   final List<Budget> budgets;
   final Map<String, double> monthlySpent;
-  final bool isLoading;
   final bool isSaving;
 
   BudgetState({
     this.budgets = const [],
     this.monthlySpent = const {},
-    this.isLoading = false,
     this.isSaving = false,
   });
 
   BudgetState copyWith({
     List<Budget>? budgets,
     Map<String, double>? monthlySpent,
-    bool? isLoading,
     bool? isSaving,
   }) {
     return BudgetState(
       budgets: budgets ?? this.budgets,
       monthlySpent: monthlySpent ?? this.monthlySpent,
-      isLoading: isLoading ?? this.isLoading,
       isSaving: isSaving ?? this.isSaving,
     );
   }
@@ -39,14 +35,11 @@ class BudgetState {
 @riverpod
 class BudgetController extends _$BudgetController {
   @override
-  BudgetState build() {
-    Future.microtask(() => loadBudgets());
-    return BudgetState(isLoading: true);
+  FutureOr<BudgetState> build() async {
+    return await _fetchState();
   }
 
-  Future<void> loadBudgets() async {
-    state = state.copyWith(isLoading: true);
-
+  Future<BudgetState> _fetchState() async {
     final getBudgets = ref.read(getBudgetsUseCaseProvider);
     final getExpenses = ref.read(getExpensesUseCaseProvider);
 
@@ -72,26 +65,37 @@ class BudgetController extends _$BudgetController {
       (failure) {},
     );
 
-    state = state.copyWith(
+    return BudgetState(
       budgets: budgetList,
       monthlySpent: spentMap,
-      isLoading: false,
+      isSaving: false,
     );
   }
 
+  Future<void> loadBudgets() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => _fetchState());
+  }
+
   Budget? getBudgetForMonth(String monthStr) {
-    for (var b in state.budgets) {
+    final currentState = state.valueOrNull;
+    if (currentState == null) return null;
+    for (var b in currentState.budgets) {
       if (b.month == monthStr) return b;
     }
     return null;
   }
 
   double getSpentForMonth(String monthStr) {
-    return state.monthlySpent[monthStr] ?? 0.0;
+    final currentState = state.valueOrNull;
+    if (currentState == null) return 0.0;
+    return currentState.monthlySpent[monthStr] ?? 0.0;
   }
 
   Future<void> setBudget(double amount, String monthStr) async {
-    state = state.copyWith(isSaving: true);
+    final currentState = state.valueOrNull ?? BudgetState();
+    state = AsyncData(currentState.copyWith(isSaving: true));
+
     final existing = getBudgetForMonth(monthStr);
     final budget = Budget(
       id: existing?.id,
@@ -102,7 +106,6 @@ class BudgetController extends _$BudgetController {
     final result = await ref.read(setBudgetUseCaseProvider)(budget);
     result.fold(
       (id) async {
-        state = state.copyWith(isSaving: false);
         await loadBudgets();
         
         // Refresh Expense list updates
@@ -114,7 +117,7 @@ class BudgetController extends _$BudgetController {
         );
       },
       (failure) {
-        state = state.copyWith(isSaving: false);
+        state = AsyncData(currentState.copyWith(isSaving: false));
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to set budget: ${failure.message}',
@@ -124,7 +127,7 @@ class BudgetController extends _$BudgetController {
   }
 
   Future<void> removeBudget(int id) async {
-    state = state.copyWith(isLoading: true);
+    state = const AsyncLoading();
     final result = await ref.read(deleteBudgetUseCaseProvider)(id);
     result.fold(
       (success) async {
@@ -136,7 +139,7 @@ class BudgetController extends _$BudgetController {
         );
       },
       (failure) {
-        state = state.copyWith(isLoading: false);
+        state = AsyncError(failure.message, StackTrace.current);
         AppNotificationService.showError(
           title: 'Error',
           message: 'Failed to delete budget: ${failure.message}',

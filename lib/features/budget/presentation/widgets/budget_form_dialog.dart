@@ -201,7 +201,7 @@ class _BudgetFormDialogState extends ConsumerState<BudgetFormDialog> {
               // Save button
               PrimaryButton(
                 text: 'Save Budget',
-                isLoading: budgetState.isSaving,
+                isLoading: budgetState.valueOrNull?.isSaving ?? false,
                 onPressed: _saveBudget,
               ),
               const SizedBox(height: 8),

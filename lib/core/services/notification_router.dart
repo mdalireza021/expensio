@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../features/expense/presentation/providers/expense_providers.dart';
+import '../../features/expense/providers/expense_providers.dart';
 import 'app_notification_service.dart';
 
 class NotificationRouter {
