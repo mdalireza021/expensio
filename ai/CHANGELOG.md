@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ---
 
+## [1.3.0] — 2026-07-24
+
+### Added
+- **Push Notification Module**: Integrated Firebase Cloud Messaging (FCM) to handle notifications across Foreground, Background, and Terminated states.
+- **SQLite History Logs**: Created `notifications` table (schema version 5) mapping logged messages offline with search and filter indexes.
+- **Local Notification Popups**: Configured `flutter_local_notifications` popup alerts and created dedicated Android notification channels (High Priority, Default, Reminders, Promotions, Expenses, Backups).
+- **Notification Router**: Implemented payload-based deep-linking to route users to transaction details, backups, profile, or settings screens from taps.
+- **Notification Center UI**: Designed a premium notifications history feeds dashboard with search filters, ChoiceChips, swipe-to-delete, and mark-all-read buttons.
+- **Notification Unit Tests**: Added verification suites checking serialization maps, token caching, controller states, filters, and read flags.
+
+---
+
 ## [1.2.0] — 2026-07-24
 
 ### Changed

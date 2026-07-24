@@ -11,12 +11,17 @@ import '../../../expense/presentation/controllers/expense_controller.dart';
 import '../../../expense/domain/entities/expense.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
 import '../../../settings/presentation/controllers/profile_controller.dart';
+import '../../../../core/services/notification_service.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(notificationServiceProvider).checkTerminatedNotificationLaunch();
+    });
+
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 

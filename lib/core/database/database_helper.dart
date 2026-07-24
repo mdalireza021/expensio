@@ -21,7 +21,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: _onConfigure,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -116,6 +116,20 @@ class DatabaseHelper {
     await db.execute('CREATE INDEX idx_expenses_category ON expenses (category_id)');
     await db.execute('CREATE INDEX idx_expenses_payment ON expenses (payment_method_id)');
 
+    // 6. Notifications History Table
+    await db.execute('''
+      CREATE TABLE notifications (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        type TEXT NOT NULL,
+        payload TEXT,
+        received_time TEXT NOT NULL,
+        is_read INTEGER NOT NULL DEFAULT 0,
+        clicked INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
     // Seed default categories and payment methods
     await _seedInitialData(db);
   }
@@ -182,6 +196,20 @@ class DatabaseHelper {
           bio TEXT,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 5) {
+      await db.execute('''
+        CREATE TABLE notifications (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL,
+          type TEXT NOT NULL,
+          payload TEXT,
+          received_time TEXT NOT NULL,
+          is_read INTEGER NOT NULL DEFAULT 0,
+          clicked INTEGER NOT NULL DEFAULT 0
         )
       ''');
     }

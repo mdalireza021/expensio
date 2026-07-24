@@ -5,13 +5,14 @@ Expensio is a premium, enterprise-grade personal finance and expense tracking ap
 ---
 
 ## 🎯 Business Objective
-Provide users with a secure, offline-first ledger to track expenses, establish monthly budgets, and analyze spending patterns. Business requirements demand absolute data integrity, quick responsive transitions, clear data backup/restore pathways, and user session protection.
+Provide users with a secure, offline-first ledger to track expenses, establish monthly budgets, and analyze spending patterns. Business requirements demand absolute data integrity, quick responsive transitions, clear data backup/restore pathways, user session protection, and real-time push notification reminders.
 
 ---
 
 ## 💻 Tech Stack
 - **Framework**: Flutter (latest stable)
-- **State Management & Routing**: GetX
+- **State Management**: Riverpod (v2.6+, utilizing Riverpod annotations & generator)
+- **Routing**: GoRouter (v14+)
 - **Local Database**: Sqflite (SQLite helper with cascade actions, indices, and transactions)
 - **Authentication**: Firebase Authentication (Email & Password, Session Persistence)
 - **Design System**: Material 3 (with custom light/dark theme models)
@@ -39,8 +40,8 @@ lib/
 │   ├── constants/                     # Color palettes, asset paths, typography styles
 │   ├── database/                      # Sqflite helper (schema definitions, seed data, indices)
 │   ├── errors/                        # Custom Failure definitions (Auth, Database, Cache)
-│   ├── routes/                        # GetX routing directory and registered page list
-│   ├── services/                      # Global services (AppNotificationService, ImageProcessor)
+│   ├── routes/                        # GoRouter declarative configuration and guards
+│   ├── services/                      # Global services (AppNotificationService, NotificationService)
 │   ├── theme/                         # Material 3 light/dark style configurations
 │   ├── utils/                         # Result pattern definitions (Success, FailureResult)
 │   └── widgets/                       # Reusable UI widgets (LoadingDialog, PrimaryButton, etc.)
@@ -51,6 +52,7 @@ lib/
     ├── category/                      # Category CRUD grid and icon picker
     ├── dashboard/                     # Financial ledger overview cards and chart segments
     ├── expense/                       # Expense CRUD, receipt attachments, list searches
+    ├── notification/                  # Offline history logs, permissions flow, token caching, Center UI
     ├── settings/                      # Preferences, theme toggles, user profile details
     └── statistics/                    # Donuts & trend charts for spending patterns
 ```
@@ -64,14 +66,23 @@ lib/
 - **Loading Overlay**: A premium blur overlay (`LoadingDialog`) featuring dynamic status text updates with slide-fade animation.
 - **Local DB Backup & Restore**:
   - **Backup**: Indented JSON compilation of the database (`profile`, `expenses`, `categories`, `budgets`, `payment_methods`) and settings exported to a file, prompting the user with a directory picker when local storage directories are restricted.
-  - **Restore**: Parses and validates backup JSON files (checking app, DB, backup versions and verifying matching user UIDs). Provides **Merge Mode** (keeps existing records, skips duplicates, loads missing items) and **Replace Mode** (clears all databases and imports backup entries) running inside a secure single SQLite transaction with auto-rollback on failure. Supports full GetX controller state reloading.
+  - **Restore**: Parses and validates backup JSON files (checking app, DB, backup versions and verifying matching user UIDs). Provides **Merge Mode** (keeps existing records, skips duplicates, loads missing items) and **Replace Mode** (clears all databases and imports backup entries) running inside a secure single SQLite transaction with auto-rollback on failure.
+- **FCM & Local Push Notifications**: 
+  - **App State Handlers**: Processes push notifications in foreground, background, and terminated states.
+  - **Notification Channels**: Distinct Android channels configured for High Priority, Default, Reminders, Promotions, Expenses, and Backups.
+  - **Local History Logger**: Auto-logs all received notifications in an offline SQLite schema (`notifications` table version 5).
+  - **Notification Center Screen**: Provides search, type filters (Reminders, Expenses, Backups), unread counts badge, swipe-to-delete, and mark-all-read.
 
 ---
 
 ## 🛠️ Dependency Summary (`pubspec.yaml`)
-- `get`: State management, Routing, and Dependency Injection.
+- `flutter_riverpod` & `riverpod_annotation`: State management and Dependency Injection.
+- `go_router`: Declarative routing with guards.
 - `sqflite` & `path`: Local SQLite database operations.
-- `firebase_core` & `firebase_auth`: User identity management.
+- `firebase_core`, `firebase_auth`, & `firebase_messaging`: User identity and cloud messaging.
+- `flutter_local_notifications`: Foreground custom popups and channels.
+- `permission_handler`: Android 13+ runtime permissions.
+- `device_info_plus`: SDK version target detection.
 - `file_picker`: File system export directory targeting.
 - `intl`: DateTime manipulation, currency formatting.
 - `image_picker` & `image_cropper`: Profile avatar processing.

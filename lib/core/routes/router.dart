@@ -13,6 +13,7 @@ import '../../features/statistics/presentation/pages/statistics_page.dart';
 import '../../features/budget/presentation/pages/budget_list_page.dart';
 import '../../features/backup/presentation/pages/backup_page.dart';
 import '../../features/backup/presentation/pages/restore_page.dart';
+import '../../features/notification/presentation/pages/notification_center_page.dart';
 import '../../features/expense/domain/entities/expense.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
 
@@ -106,6 +107,10 @@ GoRouter router(RouterRef ref) {
       GoRoute(
         path: '/restore',
         builder: (context, state) => const RestorePage(),
+      ),
+      GoRoute(
+        path: '/notification-center',
+        builder: (context, state) => const NotificationCenterPage(),
       ),
     ],
   );

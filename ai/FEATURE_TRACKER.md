@@ -65,9 +65,8 @@ This tracker maintains project features, implementation status, and assignments.
 - **Completed Date**: 2026-07-23
 - **Dependencies**: None
 - **Completed Tasks**:
-  - [x] Create `AppNotificationService` implementing `Get.rawSnackbar` overlays.
+  - [x] Create `AppNotificationService` implementing snackbar overlays.
   - [x] Configure rounded sheets, left accent borders, status icons, and swipe-dismiss actions.
-  - [x] Replace all `Get.snackbar` instances across the codebase with the custom service.
 - **Remaining Tasks**: None
 - **Notes**: Completely replaces default snackbars with premium responsive overlays.
 
@@ -126,10 +125,28 @@ This tracker maintains project features, implementation status, and assignments.
   - [x] Extend `BackupRepository` interface to add restore methods.
   - [x] Implement select, read, validate, restoreDatabase, and restoreSettings in `LocalBackupRepository`.
   - [x] Create the 8 restore use cases (`SelectBackupFileUseCase`, `ReadBackupUseCase`, `ValidateBackupUseCase`, `RestoreDatabaseUseCase`, `RestoreProfileUseCase`, `RestoreExpensesUseCase`, `RestoreCategoriesUseCase`, `RestoreSettingsUseCase`).
-  - [x] Register new use cases inside `BackupBinding` and update `BackupController` constructor.
   - [x] Implement picker, schema validations, user UID matches, metadata checks, transaction logic, and GetX controller reloading in `BackupController`.
   - [x] Design premium `RestorePage` UI with detail rows, Grid stats summary, and radio selection for Merge vs Replace modes.
   - [x] Add `/restore` route in `app_routes.dart` and add "Restore Data" tile trigger inside `settings_page.dart`.
 - **Remaining Tasks**: None
 - **Notes**: Uses SQLite transaction rolls-back automatically if inserts fail to preserve schema constraint integrity.
 
+### Push Notification Module
+- **Priority**: HIGH
+- **Status**: COMPLETED
+- **Assigned Agent / AI**: Antigravity
+- **Started Date**: 2026-07-24
+- **Completed Date**: 2026-07-24
+- **Dependencies**: Firebase Authentication Integration
+- **Completed Tasks**:
+  - [x] Install `firebase_messaging`, `flutter_local_notifications`, `permission_handler`, and `device_info_plus` dependencies.
+  - [x] Update database schema version to `5`, add `notifications` database table, and configure migrations.
+  - [x] Create notifications domain layer (`NotificationItem` entity, repository interface, and five core use cases).
+  - [x] Create notifications data layer (`NotificationModel` mapping, `NotificationLocalDataSource` SQLite store, and repository implementation).
+  - [x] Define Riverpod DI providers and build `NotificationController` extending `AsyncNotifier` to handle history lists, unread counters, and custom query filters.
+  - [x] Design premium `NotificationItemTile` and `NotificationCenterPage` UI.
+  - [x] Implement robust foreground/background/terminated state handlers inside `NotificationService` and custom local channels.
+  - [x] Configure payload-based routes inside `NotificationRouter` mapped to GoRouter pages.
+  - [x] Write robust unit test cases checking serialization maps, token caching, controller states, filters, and read flags.
+- **Remaining Tasks**: None
+- **Notes**: FCM Registration tokens are saved to local cache via `SharedPreferences`. All logs are persisted offline.
