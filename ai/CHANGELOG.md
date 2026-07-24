@@ -4,10 +4,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ---
 
+## [1.4.0] — 2026-07-24
+
+### Changed
+- **Architectural Decoupling**: Refactored settings, backup, and core routing modules to decouple them from direct dependencies on `firebase_auth`.
+- **Pure Routing State**: Updated `GoRouter` path guards to observe `appAuthStateProvider` (exposing `AppUser` entity) instead of the native Firebase `User` stream.
+- **Dependency Injection**: Refactored `ProfileRepositoryImpl` and `LocalBackupRepository` to inject `AuthRepository` (domain boundary contract) instead of referencing client libraries directly.
+- **Asynchronous User Queries**: Updated profile and backup data adapters to query user identity fields asynchronously from the repository.
+- **Settings & Backup Controller**: Decoupled presentation logic, replacing direct Firebase client queries with `GetCurrentUserUseCase`.
+
+### Fixed
+- **Context-Safety Warnings**: Added `if (context.mounted)` validations across async boundaries in `backup_controller.dart` to resolve all compiler linter warnings.
+- **Transitive Dependency**: Added direct `collection` dependency in `pubspec.yaml` to ensure build environment stability.
+
+---
+
 ## [1.3.0] — 2026-07-24
 
 ### Added
-- **Push Notification Module**: Integrated Firebase Cloud Messaging (FCM) to handle notifications across Foreground, Background, and Terminated states.
+- **Push Notification Module**: Integrated Firebase Cloud Messaging (FCM) to handle push notifications across Foreground, Background, and Terminated states.
 - **SQLite History Logs**: Created `notifications` table (schema version 5) mapping logged messages offline with search and filter indexes.
 - **Local Notification Popups**: Configured `flutter_local_notifications` popup alerts and created dedicated Android notification channels (High Priority, Default, Reminders, Promotions, Expenses, Backups).
 - **Notification Router**: Implemented payload-based deep-linking to route users to transaction details, backups, profile, or settings screens from taps.

@@ -1,4 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/repositories/local_backup_repository.dart';
 import '../../domain/repositories/backup_repository.dart';
 import '../../domain/usecases/generate_backup_usecase.dart';
@@ -16,7 +17,8 @@ part 'backup_providers.g.dart';
 
 @riverpod
 BackupRepository backupRepository(BackupRepositoryRef ref) {
-  return LocalBackupRepository();
+  final authRepo = ref.watch(authRepositoryProvider);
+  return LocalBackupRepository(authRepository: authRepo);
 }
 
 @riverpod

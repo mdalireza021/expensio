@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -9,22 +8,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/utils/result.dart';
+import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/repositories/backup_repository.dart';
 
 class LocalBackupRepository implements BackupRepository {
   final DatabaseHelper _dbHelper;
-  final FirebaseAuth _firebaseAuth;
+  final AuthRepository _authRepository;
 
   LocalBackupRepository({
+    required AuthRepository authRepository,
     DatabaseHelper? dbHelper,
-    FirebaseAuth? firebaseAuth,
   })  : _dbHelper = dbHelper ?? DatabaseHelper.instance,
-        _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+        _authRepository = authRepository;
 
   @override
   Future<Result<String, Failure>> generateBackupJson() async {
     try {
-      final user = _firebaseAuth.currentUser;
+      final userResult = await _authRepository.getCurrentUser();
+      final user = userResult.fold((user) => user, (_) => null);
       if (user == null) {
         return FailureResult(const AuthFailure('User must be authenticated to perform backups.'));
       }
@@ -175,7 +176,8 @@ class LocalBackupRepository implements BackupRepository {
       }
 
       // 3. User UID matching
-      final currentUser = _firebaseAuth.currentUser;
+      final userResult = await _authRepository.getCurrentUser();
+      final currentUser = userResult.fold((user) => user, (_) => null);
       if (currentUser == null) {
         return FailureResult(const AuthFailure('User must be authenticated to validate backup.'));
       }

@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/services/image_processor.dart';
 import '../../../../core/utils/result.dart';
+import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/profile.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../datasource/profile_local_datasource.dart';
@@ -13,20 +13,23 @@ import '../models/profile_model.dart';
 class ProfileRepositoryImpl implements ProfileRepository {
   final ProfileLocalDataSource localDataSource;
   final ImageProcessor imageProcessor;
-  final FirebaseAuth _firebaseAuth;
+  final AuthRepository authRepository;
 
   ProfileRepositoryImpl({
     required this.localDataSource,
     required this.imageProcessor,
-    FirebaseAuth? firebaseAuth,
-  }) : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+    required this.authRepository,
+  });
 
-  String? get _currentUid => _firebaseAuth.currentUser?.uid;
+  Future<String?> get _currentUid async {
+    final userResult = await authRepository.getCurrentUser();
+    return userResult.fold((user) => user?.uid, (fail) => null);
+  }
 
   @override
   Future<Result<Profile?, Failure>> getProfile() async {
     try {
-      final uid = _currentUid;
+      final uid = await _currentUid;
       if (uid == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }
@@ -40,7 +43,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Result<int, Failure>> saveProfile(Profile profile) async {
     try {
-      final uid = _currentUid;
+      final uid = await _currentUid;
       if (uid == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }
@@ -55,7 +58,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Result<void, Failure>> updateProfile(Profile profile) async {
     try {
-      final uid = _currentUid;
+      final uid = await _currentUid;
       if (uid == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }
@@ -70,7 +73,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Result<void, Failure>> deleteProfile() async {
     try {
-      final uid = _currentUid;
+      final uid = await _currentUid;
       if (uid == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }
@@ -91,10 +94,12 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Result<Profile, Failure>> resetProfile() async {
     try {
-      final uid = _currentUid;
-      if (uid == null) {
+      final userResult = await authRepository.getCurrentUser();
+      final user = userResult.fold((user) => user, (_) => null);
+      if (user == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }
+      final uid = user.uid;
       final current = await localDataSource.getProfile(uid);
       if (current != null && current.avatarPath != null) {
         final file = File(current.avatarPath!);
@@ -107,7 +112,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       final defaultProfile = Profile(
         id: uid,
         fullName: '',
-        email: _firebaseAuth.currentUser?.email ?? '',
+        email: user.email,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
@@ -126,7 +131,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Result<String, Failure>> updateAvatar(String sourcePath) async {
     try {
-      final uid = _currentUid;
+      final uid = await _currentUid;
       if (uid == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }
@@ -162,7 +167,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Result<void, Failure>> removeAvatar() async {
     try {
-      final uid = _currentUid;
+      final uid = await _currentUid;
       if (uid == null) {
         return FailureResult(const AuthFailure('No authenticated user found.'));
       }

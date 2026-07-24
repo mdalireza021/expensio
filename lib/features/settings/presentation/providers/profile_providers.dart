@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/image_processor.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/datasource/profile_local_datasource.dart';
 import '../../data/repositories/profile_repository_impl.dart';
 import '../../domain/repositories/profile_repository.dart';
@@ -29,9 +30,11 @@ ProfileLocalDataSource profileLocalDataSource(ProfileLocalDataSourceRef ref) {
 ProfileRepository profileRepository(ProfileRepositoryRef ref) {
   final localDataSource = ref.watch(profileLocalDataSourceProvider);
   final imageProcessor = ref.watch(imageProcessorProvider);
+  final authRepo = ref.watch(authRepositoryProvider);
   return ProfileRepositoryImpl(
     localDataSource: localDataSource,
     imageProcessor: imageProcessor,
+    authRepository: authRepo,
   );
 }
 

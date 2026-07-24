@@ -23,7 +23,7 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 @riverpod
 GoRouter router(RouterRef ref) {
-  final authStateVal = ref.watch(authStateProvider);
+  final authStateVal = ref.watch(appAuthStateProvider);
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,

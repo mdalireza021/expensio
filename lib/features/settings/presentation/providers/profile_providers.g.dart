@@ -43,7 +43,7 @@ final profileLocalDataSourceProvider =
 // ignore: unused_element
 typedef ProfileLocalDataSourceRef =
     AutoDisposeProviderRef<ProfileLocalDataSource>;
-String _$profileRepositoryHash() => r'e0cdda8d2f9f4e23b3575a0d0f4a5b961ac31c52';
+String _$profileRepositoryHash() => r'e320bfa6d95829ef6bbd23245009766fc77c4bbc';
 
 /// See also [profileRepository].
 @ProviderFor(profileRepository)

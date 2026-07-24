@@ -6,23 +6,23 @@ part of 'auth_providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authStateHash() => r'd8eb17123e8971f9b8086bb415a4b2bde52779e2';
+String _$appAuthStateHash() => r'd983ce7285d95f1469e19dfd14241dc23d58ad16';
 
-/// See also [authState].
-@ProviderFor(authState)
-final authStateProvider = AutoDisposeStreamProvider<User?>.internal(
-  authState,
-  name: r'authStateProvider',
+/// See also [appAuthState].
+@ProviderFor(appAuthState)
+final appAuthStateProvider = AutoDisposeStreamProvider<AppUser?>.internal(
+  appAuthState,
+  name: r'appAuthStateProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
       ? null
-      : _$authStateHash,
+      : _$appAuthStateHash,
   dependencies: null,
   allTransitiveDependencies: null,
 );
 
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
-typedef AuthStateRef = AutoDisposeStreamProviderRef<User?>;
+typedef AppAuthStateRef = AutoDisposeStreamProviderRef<AppUser?>;
 String _$authRemoteDataSourceHash() =>
     r'81623d7edccdf752d906b3ed575e7d500a107f64';
 

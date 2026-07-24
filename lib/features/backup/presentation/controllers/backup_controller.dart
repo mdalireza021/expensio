@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../../../core/widgets/loading_dialog.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
 import '../../../category/presentation/controllers/category_controller.dart';
 import '../../../expense/presentation/controllers/expense_controller.dart';
@@ -114,6 +114,7 @@ class BackupController extends _$BackupController {
     state = state.copyWith(isProcessing: true);
 
     final generateResult = await ref.read(generateBackupUseCaseProvider)();
+    if (!context.mounted) return;
     if (generateResult.isFailure) {
       state = state.copyWith(isProcessing: false);
       AppNotificationService.showError(
@@ -135,6 +136,8 @@ class BackupController extends _$BackupController {
 
       var saveResult = await ref.read(saveBackupFileUseCaseProvider)(jsonContent);
 
+      if (!context.mounted) return;
+
       if (saveResult.isFailure && saveResult.failure.message.contains('Downloads directory not available')) {
         LoadingDialog.hide(context);
         AppNotificationService.showInfo(
@@ -152,9 +155,11 @@ class BackupController extends _$BackupController {
           return;
         }
 
+        if (!context.mounted) return;
         LoadingDialog.show(context, initialMessage: 'Saving backup file...');
         await Future.delayed(const Duration(milliseconds: 300));
         saveResult = await ref.read(saveBackupFileUseCaseProvider)(jsonContent, customDirectoryPath: selectedDirectory);
+        if (!context.mounted) return;
         LoadingDialog.hide(context);
       } else {
         LoadingDialog.hide(context);
@@ -162,7 +167,9 @@ class BackupController extends _$BackupController {
 
       if (saveResult.isSuccess) {
         final filePath = saveResult.success;
-        _showSuccessDialog(context, filePath);
+        if (context.mounted) {
+          _showSuccessDialog(context, filePath);
+        }
         AppNotificationService.showSuccess(
           title: 'Backup Created',
           message: 'Local backup file generated successfully.',
@@ -174,7 +181,9 @@ class BackupController extends _$BackupController {
         );
       }
     } catch (e) {
-      LoadingDialog.hide(context);
+      if (context.mounted) {
+        LoadingDialog.hide(context);
+      }
       AppNotificationService.showError(
         title: 'Error Occurred',
         message: e.toString(),
@@ -188,6 +197,7 @@ class BackupController extends _$BackupController {
     state = state.copyWith(isProcessing: true);
     try {
       final pickResult = await ref.read(selectBackupFileUseCaseProvider)();
+      if (!context.mounted) return;
       if (pickResult.isFailure) {
         AppNotificationService.showError(
           title: 'File Pick Error',
@@ -204,6 +214,7 @@ class BackupController extends _$BackupController {
       await Future.delayed(const Duration(milliseconds: 400));
 
       final readResult = await ref.read(readBackupUseCaseProvider)(path);
+      if (!context.mounted) return;
       if (readResult.isFailure) {
         LoadingDialog.hide(context);
         AppNotificationService.showError(
@@ -217,6 +228,7 @@ class BackupController extends _$BackupController {
       await Future.delayed(const Duration(milliseconds: 300));
 
       final valResult = await ref.read(validateBackupUseCaseProvider)(readResult.success);
+      if (!context.mounted) return;
       LoadingDialog.hide(context);
 
       if (valResult.isFailure) {
@@ -235,6 +247,9 @@ class BackupController extends _$BackupController {
 
       final sizeInBytes = jsonEncode(backupData).length;
 
+      final userResult = await ref.read(getCurrentUserUseCaseProvider)();
+      final userEmail = userResult.fold((user) => user?.email ?? 'Unknown', (_) => 'Unknown');
+
       state = state.copyWith(
         selectedBackupPath: path,
         backupFileName: p.basename(path),
@@ -244,7 +259,7 @@ class BackupController extends _$BackupController {
         dbVersion: metadata['database_version'] ?? 4,
         appVersion: metadata['app_version'] ?? '1.0.0',
         userUid: metadata['user_uid'] ?? '',
-        userEmail: FirebaseAuth.instance.currentUser?.email ?? 'Unknown',
+        userEmail: userEmail,
         numExpenses: expensesList?.length ?? 0,
         numCategories: categoriesList?.length ?? 0,
         numPaymentMethods: paymentMethodsList?.length ?? 0,
@@ -276,6 +291,7 @@ class BackupController extends _$BackupController {
       // Restore profile
       await _stageDelay(statusNotifier, 'Restoring profile...', 350);
       final profileResult = await ref.read(restoreProfileUseCaseProvider)(dataMap, replaceMode: state.restoreModeReplace);
+      if (!context.mounted) return;
       if (profileResult.isFailure) {
         LoadingDialog.hide(context);
         AppNotificationService.showError(title: 'Restore Failed', message: profileResult.failure.message);
@@ -286,6 +302,7 @@ class BackupController extends _$BackupController {
       await _stageDelay(statusNotifier, 'Restoring categories...', 350);
       await _stageDelay(statusNotifier, 'Restoring expenses...', 350);
       final dbResult = await ref.read(restoreDatabaseUseCaseProvider)(dataMap, replaceMode: state.restoreModeReplace);
+      if (!context.mounted) return;
       if (dbResult.isFailure) {
         LoadingDialog.hide(context);
         AppNotificationService.showError(title: 'Restore Failed', message: dbResult.failure.message);
@@ -298,6 +315,7 @@ class BackupController extends _$BackupController {
       final settingsMap = dataSection['settings'] as Map<String, dynamic>?;
       if (settingsMap != null) {
         final settingsResult = await ref.read(restoreSettingsUseCaseProvider)(settingsMap);
+        if (!context.mounted) return;
         if (settingsResult.isFailure) {
           LoadingDialog.hide(context);
           AppNotificationService.showError(title: 'Settings Restore Failed', message: settingsResult.failure.message);
@@ -312,9 +330,8 @@ class BackupController extends _$BackupController {
       await _reloadControllers();
 
       await _stageDelay(statusNotifier, 'Completed.', 200);
-      LoadingDialog.hide(context);
-
       if (context.mounted) {
+        LoadingDialog.hide(context);
         context.pop(); // Leave Restore Details Page
         _showRestoreSuccessDialog(context);
       }
@@ -324,7 +341,9 @@ class BackupController extends _$BackupController {
         message: 'Your personal finance ledger has been restored.',
       );
     } catch (e) {
-      LoadingDialog.hide(context);
+      if (context.mounted) {
+        LoadingDialog.hide(context);
+      }
       AppNotificationService.showError(title: 'Unexpected Error', message: e.toString());
     } finally {
       state = state.copyWith(isRestoring: false);

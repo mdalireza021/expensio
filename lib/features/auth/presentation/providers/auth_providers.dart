@@ -1,7 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/datasource/auth_remote_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
+import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/get_current_user_usecase.dart';
 import '../../domain/usecases/login_usecase.dart';
@@ -11,8 +11,9 @@ import '../../domain/usecases/observe_auth_state_usecase.dart';
 part 'auth_providers.g.dart';
 
 @riverpod
-Stream<User?> authState(AuthStateRef ref) {
-  return FirebaseAuth.instance.authStateChanges();
+Stream<AppUser?> appAuthState(AppAuthStateRef ref) {
+  final useCase = ref.watch(observeAuthStateUseCaseProvider);
+  return useCase();
 }
 
 @riverpod
