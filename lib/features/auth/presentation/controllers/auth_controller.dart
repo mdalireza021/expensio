@@ -43,6 +43,7 @@ class AuthController extends _$AuthController {
   late final SharedPreferences _prefs;
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  bool _isDisposed = false;
 
   @override
   AuthControllerState build() {
@@ -53,6 +54,7 @@ class AuthController extends _$AuthController {
     }
 
     ref.onDispose(() {
+      _isDisposed = true;
       emailController.dispose();
       passwordController.dispose();
     });
@@ -120,10 +122,10 @@ class AuthController extends _$AuthController {
 
     result.fold(
       (user) async {
-        if (state.rememberMe) {
+        if (!_isDisposed && state.rememberMe) {
           await _prefs.setBool('auth_remember_me', true);
           await _prefs.setString('auth_remembered_email', email);
-        } else {
+        } else if (!_isDisposed) {
           await _prefs.setBool('auth_remember_me', false);
           await _prefs.remove('auth_remembered_email');
         }
@@ -143,7 +145,9 @@ class AuthController extends _$AuthController {
       },
     );
 
-    state = state.copyWith(isLoading: false);
+    if (!_isDisposed) {
+      state = state.copyWith(isLoading: false);
+    }
   }
 
   Future<void> logout() async {
@@ -154,10 +158,12 @@ class AuthController extends _$AuthController {
 
     result.fold(
       (success) {
-        if (!state.rememberMe) {
-          emailController.clear();
+        if (!_isDisposed) {
+          if (!state.rememberMe) {
+            emailController.clear();
+          }
+          passwordController.clear();
         }
-        passwordController.clear();
         AppNotificationService.showInfo(
           title: 'Logged Out',
           message: 'You have been signed out.',
@@ -171,6 +177,8 @@ class AuthController extends _$AuthController {
       },
     );
 
-    state = state.copyWith(isLoading: false);
+    if (!_isDisposed) {
+      state = state.copyWith(isLoading: false);
+    }
   }
 }
