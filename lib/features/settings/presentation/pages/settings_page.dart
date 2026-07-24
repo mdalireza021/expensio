@@ -26,7 +26,7 @@ class SettingsPage extends ConsumerWidget {
     final expenseState = ref.watch(expenseControllerProvider);
 
     final categories = categoriesState.valueOrNull ?? [];
-    final paymentMethods = expenseState.paymentMethods;
+    final paymentMethods = expenseState.valueOrNull?.paymentMethods ?? [];
 
     final profile = profileState.profile;
     final fullName = profile?.fullName ?? 'Set up Profile';

@@ -20,43 +20,48 @@ class StatisticsPage extends ConsumerWidget {
     return Scaffold(
       appBar: const CustomAppBar(title: 'Analytics'),
       body: SafeArea(
-        child: () {
-          if (statsState.isLoading) {
-            return const LoadingWidget(message: 'Gathering insights...');
-          }
-
-          if (statsState.monthlyExpenses.isEmpty) {
-            return const EmptyWidget(
-              title: 'No Data for Analytics',
-              description: 'Record expenses this month to view charts.',
-              icon: Icons.analytics_outlined,
-            );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Stats Summary Cards
-                _buildOverviewStats(theme, isDark, statsState),
-                const SizedBox(height: 24),
-
-                // 2. Weekly Spending Bar Chart
-                _buildWeeklyChartSection(theme, isDark, statsState),
-                const SizedBox(height: 24),
-
-                // 3. Category Breakdown Pie/Donut Chart
-                _buildCategoryDonutSection(theme, isDark, statsState),
-                const SizedBox(height: 24),
-
-                // 4. Top Spending Categories list
-                _buildTopCategoriesList(theme, isDark, statsState),
-                const SizedBox(height: 20),
-              ],
+        child: statsState.when(
+          loading: () => const LoadingWidget(message: 'Gathering insights...'),
+          error: (err, stack) => Center(
+            child: Text(
+              'Error loading statistics: $err',
+              style: const TextStyle(color: Colors.red),
             ),
-          );
-        }(),
+          ),
+          data: (state) {
+            if (state.monthlyExpenses.isEmpty) {
+              return const EmptyWidget(
+                title: 'No Data for Analytics',
+                description: 'Record expenses this month to view charts.',
+                icon: Icons.analytics_outlined,
+              );
+            }
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Stats Summary Cards
+                  _buildOverviewStats(theme, isDark, state),
+                  const SizedBox(height: 24),
+
+                  // 2. Weekly Spending Bar Chart
+                  _buildWeeklyChartSection(theme, isDark, state),
+                  const SizedBox(height: 24),
+
+                  // 3. Category Breakdown Pie/Donut Chart
+                  _buildCategoryDonutSection(theme, isDark, state),
+                  const SizedBox(height: 24),
+
+                  // 4. Top Spending Categories list
+                  _buildTopCategoriesList(theme, isDark, state),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

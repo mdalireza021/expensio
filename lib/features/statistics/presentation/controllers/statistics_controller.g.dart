@@ -7,12 +7,15 @@ part of 'statistics_controller.dart';
 // **************************************************************************
 
 String _$statisticsControllerHash() =>
-    r'20b637b850e0ccb0dd3fb3ebcb5ac38a0877b92e';
+    r'8c1e9ab5a65fd21b4d8d3e4350ddef03b191e3f4';
 
 /// See also [StatisticsController].
 @ProviderFor(StatisticsController)
 final statisticsControllerProvider =
-    AutoDisposeNotifierProvider<StatisticsController, StatisticsState>.internal(
+    AutoDisposeAsyncNotifierProvider<
+      StatisticsController,
+      StatisticsState
+    >.internal(
       StatisticsController.new,
       name: r'statisticsControllerProvider',
       debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -22,6 +25,6 @@ final statisticsControllerProvider =
       allTransitiveDependencies: null,
     );
 
-typedef _$StatisticsController = AutoDisposeNotifier<StatisticsState>;
+typedef _$StatisticsController = AutoDisposeAsyncNotifier<StatisticsState>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

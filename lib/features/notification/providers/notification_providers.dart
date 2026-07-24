@@ -1,13 +1,13 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/providers/core_providers.dart';
-import '../../data/datasource/notification_local_datasource.dart';
-import '../../data/repositories/notification_repository_impl.dart';
-import '../../domain/repositories/notification_repository.dart';
-import '../../domain/usecases/delete_notification_usecase.dart';
-import '../../domain/usecases/get_fcm_token_usecase.dart';
-import '../../domain/usecases/get_notification_history_usecase.dart';
-import '../../domain/usecases/mark_notification_as_read_usecase.dart';
-import '../../domain/usecases/refresh_fcm_token_usecase.dart';
+import '../data/datasource/notification_local_datasource.dart';
+import '../data/repositories/notification_repository_impl.dart';
+import '../domain/repositories/notification_repository.dart';
+import '../domain/usecases/delete_notification_usecase.dart';
+import '../domain/usecases/get_fcm_token_usecase.dart';
+import '../domain/usecases/get_notification_history_usecase.dart';
+import '../domain/usecases/mark_notification_as_read_usecase.dart';
+import '../domain/usecases/refresh_fcm_token_usecase.dart';
 
 part 'notification_providers.g.dart';
 

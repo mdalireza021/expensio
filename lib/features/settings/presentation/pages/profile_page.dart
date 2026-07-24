@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/state_widgets.dart';
+import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/profile.dart';
 import '../controllers/profile_controller.dart';
 import '../widgets/gender_selector.dart';

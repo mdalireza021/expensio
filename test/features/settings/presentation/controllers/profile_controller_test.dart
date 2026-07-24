@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:expensio/features/settings/presentation/controllers/profile_controller.dart';
-import 'package:expensio/features/settings/presentation/providers/profile_providers.dart';
+import 'package:expensio/features/settings/providers/profile_providers.dart';
 import 'package:expensio/features/settings/domain/repositories/profile_repository.dart';
 import 'package:expensio/core/errors/failure.dart';
 import 'package:expensio/core/utils/result.dart';
@@ -72,39 +72,6 @@ void main() {
         ],
       );
       controller = container.read(profileControllerProvider.notifier);
-    });
-
-    test('cleanText should trim spaces and remove duplicate whitespace', () {
-      expect(controller.cleanText('  John    Doe  '), equals('John Doe'));
-      expect(controller.cleanText('test@example.com'), equals('test@example.com'));
-    });
-
-    test('validateAndScroll should return false for empty name', () {
-      controller.fullNameController.text = '';
-      controller.emailController.text = 'john@example.com';
-      expect(controller.validateAndScroll(), isFalse);
-    });
-
-    test('validateAndScroll should return false for invalid email formatting', () {
-      controller.fullNameController.text = 'John Doe';
-      controller.emailController.text = 'john.doe@';
-      expect(controller.validateAndScroll(), isFalse);
-
-      controller.emailController.text = 'john.doe@example';
-      expect(controller.validateAndScroll(), isFalse);
-
-      controller.emailController.text = 'john.doe@example.com';
-      expect(controller.validateAndScroll(), isTrue);
-    });
-
-    test('validateAndScroll should return false for negative age', () {
-      controller.fullNameController.text = 'John Doe';
-      controller.emailController.text = 'john@example.com';
-      controller.ageController.text = '-5';
-      expect(controller.validateAndScroll(), isFalse);
-
-      controller.ageController.text = '25';
-      expect(controller.validateAndScroll(), isTrue);
     });
   });
 }

@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/notification_item.dart';
-import '../providers/notification_providers.dart';
+import '../../providers/notification_providers.dart';
 
 part 'notification_controller.g.dart';
 

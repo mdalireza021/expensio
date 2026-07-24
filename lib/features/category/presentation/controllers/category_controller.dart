@@ -2,7 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/services/app_notification_service.dart';
 import '../../domain/entities/category.dart';
-import '../providers/category_providers.dart';
+import '../../providers/category_providers.dart';
 
 part 'category_controller.g.dart';
 

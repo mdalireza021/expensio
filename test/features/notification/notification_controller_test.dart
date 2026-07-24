@@ -5,7 +5,7 @@ import 'package:expensio/core/utils/result.dart';
 import 'package:expensio/features/notification/domain/entities/notification_item.dart';
 import 'package:expensio/features/notification/domain/entities/notification_type.dart';
 import 'package:expensio/features/notification/domain/repositories/notification_repository.dart';
-import 'package:expensio/features/notification/presentation/providers/notification_providers.dart';
+import 'package:expensio/features/notification/providers/notification_providers.dart';
 import 'package:expensio/features/notification/presentation/controllers/notification_controller.dart';
 import 'package:expensio/features/notification/data/models/notification_model.dart';
 

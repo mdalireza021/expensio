@@ -52,7 +52,7 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final categories = ref.read(categoryControllerProvider).valueOrNull ?? [];
-        final paymentMethods = ref.read(expenseControllerProvider).paymentMethods;
+        final paymentMethods = ref.read(expenseControllerProvider).valueOrNull?.paymentMethods ?? const [];
         final settings = ref.read(settingsControllerProvider);
 
         if (categories.isNotEmpty) {
@@ -458,7 +458,7 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
                 // Submit Button
                 PrimaryButton(
                   text: widget.isEdit ? 'Update Expense' : 'Save Expense',
-                  isLoading: expenseState.isSaving,
+                  isLoading: expenseState.valueOrNull?.isSaving ?? false,
                   onPressed: _submit,
                 ),
                 const SizedBox(height: 20),
@@ -637,7 +637,7 @@ class _ExpenseFormPageState extends ConsumerState<ExpenseFormPage> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateSheet) {
-            final paymentMethods = ref.watch(expenseControllerProvider).paymentMethods;
+            final paymentMethods = ref.watch(expenseControllerProvider).valueOrNull?.paymentMethods ?? const [];
 
             return Container(
               decoration: BoxDecoration(

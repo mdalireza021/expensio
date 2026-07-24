@@ -7,7 +7,7 @@ part of 'settings_controller.dart';
 // **************************************************************************
 
 String _$settingsControllerHash() =>
-    r'fa0864705f147d38f13c9dba70d35797a0d25406';
+    r'1347382d245191631f434610bc46788039aba6cf';
 
 /// See also [SettingsController].
 @ProviderFor(SettingsController)

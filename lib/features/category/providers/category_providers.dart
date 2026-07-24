@@ -1,12 +1,12 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/providers/core_providers.dart';
-import '../../data/datasource/category_local_datasource.dart';
-import '../../data/repositories/category_repository_impl.dart';
-import '../../domain/repositories/category_repository.dart';
-import '../../domain/usecases/get_categories_usecase.dart';
-import '../../domain/usecases/add_category_usecase.dart';
-import '../../domain/usecases/update_category_usecase.dart';
-import '../../domain/usecases/delete_category_usecase.dart';
+import '../data/datasource/category_local_datasource.dart';
+import '../data/repositories/category_repository_impl.dart';
+import '../domain/repositories/category_repository.dart';
+import '../domain/usecases/get_categories_usecase.dart';
+import '../domain/usecases/add_category_usecase.dart';
+import '../domain/usecases/update_category_usecase.dart';
+import '../domain/usecases/delete_category_usecase.dart';
 
 part 'category_providers.g.dart';
 

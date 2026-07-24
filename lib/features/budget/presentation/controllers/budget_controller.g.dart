@@ -6,12 +6,12 @@ part of 'budget_controller.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$budgetControllerHash() => r'a49a709f6fdf00c946bb79d6e5d6263f624f1aea';
+String _$budgetControllerHash() => r'41afca5d5f8e2cea2906a4181cd2e8aa63c8f8a2';
 
 /// See also [BudgetController].
 @ProviderFor(BudgetController)
 final budgetControllerProvider =
-    AutoDisposeNotifierProvider<BudgetController, BudgetState>.internal(
+    AutoDisposeAsyncNotifierProvider<BudgetController, BudgetState>.internal(
       BudgetController.new,
       name: r'budgetControllerProvider',
       debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -21,6 +21,6 @@ final budgetControllerProvider =
       allTransitiveDependencies: null,
     );
 
-typedef _$BudgetController = AutoDisposeNotifier<BudgetState>;
+typedef _$BudgetController = AutoDisposeAsyncNotifier<BudgetState>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

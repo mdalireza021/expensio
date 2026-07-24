@@ -25,7 +25,8 @@ class DashboardPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final expenseState = ref.watch(expenseControllerProvider);
+    final expenseStateAsync = ref.watch(expenseControllerProvider);
+    final expenseState = expenseStateAsync.valueOrNull ?? ExpenseState();
     final profileState = ref.watch(profileControllerProvider);
 
     final expenseController = ref.read(expenseControllerProvider.notifier);
@@ -69,7 +70,7 @@ class DashboardPage extends ConsumerWidget {
       color: AppColors.accent,
     );
 
-    final showLoading = expenseState.isLoading && expenseState.expenses.isEmpty;
+    final showLoading = expenseStateAsync.isLoading && expenseState.expenses.isEmpty;
 
     return Scaffold(
       body: SafeArea(
@@ -519,7 +520,7 @@ class DashboardPage extends ConsumerWidget {
   Widget _buildHorizontalFilters(BuildContext context, WidgetRef ref) {
     final dateRanges = ['All', 'Today', 'Yesterday', 'This Week', 'This Month'];
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final expenseState = ref.watch(expenseControllerProvider);
+    final expenseState = ref.watch(expenseControllerProvider).valueOrNull ?? ExpenseState();
     final expenseController = ref.read(expenseControllerProvider.notifier);
     final categoriesState = ref.watch(categoryControllerProvider);
     final categories = categoriesState.valueOrNull ?? [];
@@ -615,7 +616,7 @@ class DashboardPage extends ConsumerWidget {
           builder: (context, ref, child) {
             final categoriesState = ref.watch(categoryControllerProvider);
             final categories = categoriesState.valueOrNull ?? [];
-            final expenseState = ref.watch(expenseControllerProvider);
+            final expenseState = ref.watch(expenseControllerProvider).valueOrNull ?? ExpenseState();
 
             return Container(
               decoration: BoxDecoration(
@@ -729,7 +730,7 @@ class DashboardPage extends ConsumerWidget {
       builder: (context) {
         return Consumer(
           builder: (context, ref, child) {
-            final expenseState = ref.watch(expenseControllerProvider);
+            final expenseState = ref.watch(expenseControllerProvider).valueOrNull ?? ExpenseState();
 
             return Container(
               decoration: BoxDecoration(

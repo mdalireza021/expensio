@@ -1,11 +1,11 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/providers/core_providers.dart';
-import '../../data/datasource/budget_local_datasource.dart';
-import '../../data/repositories/budget_repository_impl.dart';
-import '../../domain/repositories/budget_repository.dart';
-import '../../domain/usecases/get_budgets_usecase.dart';
-import '../../domain/usecases/set_budget_usecase.dart';
-import '../../domain/usecases/delete_budget_usecase.dart';
+import '../data/datasource/budget_local_datasource.dart';
+import '../data/repositories/budget_repository_impl.dart';
+import '../domain/repositories/budget_repository.dart';
+import '../domain/usecases/get_budgets_usecase.dart';
+import '../domain/usecases/set_budget_usecase.dart';
+import '../domain/usecases/delete_budget_usecase.dart';
 
 part 'budget_providers.g.dart';
 

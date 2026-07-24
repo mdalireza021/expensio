@@ -1,13 +1,13 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/providers/core_providers.dart';
-import '../../data/datasource/expense_local_datasource.dart';
-import '../../data/repositories/expense_repository_impl.dart';
-import '../../domain/repositories/expense_repository.dart';
-import '../../domain/usecases/add_expense_usecase.dart';
-import '../../domain/usecases/delete_expense_usecase.dart';
-import '../../domain/usecases/get_expenses_usecase.dart';
-import '../../domain/usecases/get_payment_methods_usecase.dart';
-import '../../domain/usecases/update_expense_usecase.dart';
+import '../data/datasource/expense_local_datasource.dart';
+import '../data/repositories/expense_repository_impl.dart';
+import '../domain/repositories/expense_repository.dart';
+import '../domain/usecases/add_expense_usecase.dart';
+import '../domain/usecases/delete_expense_usecase.dart';
+import '../domain/usecases/get_expenses_usecase.dart';
+import '../domain/usecases/get_payment_methods_usecase.dart';
+import '../domain/usecases/update_expense_usecase.dart';
 
 part 'expense_providers.g.dart';
 
